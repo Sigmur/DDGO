@@ -357,6 +357,15 @@ public class DDEquipmentInfo
 				WeaponAdditionalDamageAmount: this.WeaponAdditionalDamageAmount,
 				WeaponAltDamageBonus: this.WeaponAltDamageBonus
 			);
+
+			// Set after construction rather than threading four more arguments through the
+			// positional constructor. Byte-encoded bonuses carry the same 127 bias as the
+			// charge/projectile ones above; ClipAmmo is a real int and the damage-type index
+			// is a raw enum ordinal.
+			cachedItemRow.WeaponKnockbackBonus = (int)this.WeaponKnockbackBonus - 127;
+			cachedItemRow.WeaponBlockingBonus = (int)this.WeaponBlockingBonus - 127;
+			cachedItemRow.WeaponClipAmmoBonus = this.WeaponClipAmmoBonus;
+			cachedItemRow.WeaponAdditionalDamageTypeIndex = this.WeaponAdditionalDamageTypeIndex;
 		}
 		return cachedItemRow;
 	}

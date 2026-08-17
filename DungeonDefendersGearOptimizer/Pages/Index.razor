@@ -114,7 +114,8 @@
                             </button>
                         }
 
-                        <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="OpenFileDialog">
+                        <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="OpenFileDialog"
+                                data-tooltip="Load or reload your DunDefHeroes.dun file, existing heroes will be updated as well as the item list with the new file content.">
                             <span>Load new</span>
                         </button>
                         <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="ExportToCSV">
@@ -127,6 +128,30 @@
                     </div>
                 </div>
             }
+    </div>
+
+    @* ============== DDGO DATA BUNDLE ==============
+       Reuses the loaded-file card's classes so it matches that box exactly and
+       picks up the same theme tokens. Always rendered, including before a file is
+       loaded - importing into a fresh browser is the main reason this exists. *@
+    <div class="dz2-card-loaded ddgo-data-box">
+        <div class="dz2-filename">DDGO datas</div>
+        @if (!string.IsNullOrEmpty(_dataBundleStatus))
+        {
+            <div class="status ddgo-data-status @(_dataBundleError ? "error" : "")">@_dataBundleStatus</div>
+        }
+        <div class="dz2-actions">
+            <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="ImportDataBundle"
+                    data-tooltip="Load a previously exported DDGO .json bundle: your settings, hero panels and the saved DunDefHeroes.dun file. This replaces the settings currently in this browser and reloads the page.">
+                <span class="dz2-btn-icon" aria-hidden="true">⮋</span>
+                <span>Import</span>
+            </button>
+            <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="ExportDataBundle"
+                    data-tooltip="Save everything this browser remembers - settings, hero panels and the loaded DunDefHeroes.dun file - into one .json file you can import on another machine or on the published site.">
+                <span class="dz2-btn-icon" aria-hidden="true">⮍</span>
+                <span>Export</span>
+            </button>
+        </div>
     </div>
 </div>
 
@@ -270,8 +295,320 @@
                 </div>
             }
             <button type="button" class="panel-add-btn" @onclick="AddCharacterPanel">+ Add Hero</button>
+            <button type="button" class="panel-add-btn auto-equip-btn"
+                    disabled="@_autoEquipRunning"
+                    @onclick="RunAutoEquipAll"
+                    data-tooltip="Run Equip Best on every unlocked hero in Importance order, lowest number first. Each hero claims its gear before the next one is optimised. Nothing is applied until you accept the report.">
+                @if (_autoEquipRunning)
+                {
+                    <span class="aer-spin" aria-hidden="true"></span><span>Calculating…</span>
+                }
+                else
+                {
+                    <span>⚙ Auto Equip All</span>
+                }
+            </button>
         </div>
         </div>
+
+@* ============== AUTO EQUIP ALL REPORT ==============
+   Modal because the app underneath is deliberately still showing the pre-run state:
+   the run rolled itself back, and gear only moves when Apply is pressed. *@
+@if (_showAutoEquipReport)
+{
+    <div class="aer-backdrop" @onclick="DiscardAutoEquipPlan">
+        <div class="aer-dialog" @onclick:stopPropagation="true">
+            <div class="aer-head">
+                <div class="aer-title">Auto Equip All — proposed changes</div>
+                <div class="aer-sub">
+                    Nothing has been applied yet. Lock a hero to leave it untouched, then run again.
+                </div>
+            </div>
+
+            <div class="aer-filter">
+                <b>Used filters:</b> @_autoEquipFilterNote
+                <span class="aer-pool">(@VisibleEligibleCount() eligible items in pool)</span>
+            </div>
+
+            <div class="aer-table-wrap">
+                <table class="aer-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Hero</th>
+                            <th class="aer-num">Slots</th>
+                            <th data-tooltip="The stats this hero's focus weighs, strongest first">Focus</th>
+                            <th data-tooltip="Stat change at the items' current levels, with no upgrades applied to either the old or the new gear. Includes the armour set bonus. Only the stats this hero's focus weighs are shown.">Stat gain</th>
+                            <th class="aer-num aer-levels" data-tooltip="Levels needed to bring the newly equipped items from their current level up to the expected level — the total cost of the swap, whatever you end up spending those levels on.">Upg. levels</th>
+                            <th class="aer-num" data-tooltip="What the swap is worth once you have upgraded the new gear: net change across this hero's focus stats after its levels are spent, and how many levels that takes.">Ttl stat gain</th>
+                            <th>Keep</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _autoEquipReport)
+                        {
+                            <tr class="aer-row @(_expandedPanelId == r.PanelId ? "aer-row--open" : "") @(r.Skipped ? "aer-skipped" : (r.RatingDelta < 0 ? "aer-worse" : ""))"
+                                @onclick="() => ToggleExpanded(r.PanelId)"
+                                data-tooltip="@(string.IsNullOrEmpty(r.BreakdownHtml) ? null : r.BreakdownHtml)">
+                                <td><span class="aer-caret">@(_expandedPanelId == r.PanelId ? "▾" : "▸")</span>@r.Priority</td>
+                                <td>
+                                    @r.HeroName
+                                    @if (r.CannotRecover)
+                                    {
+                                        <span class="aer-warn aer-warn--hard" data-tooltip="@r.RecoveryTip">✖</span>
+                                    }
+                                    else if (r.OverBudget)
+                                    {
+                                        <span class="aer-warn" data-tooltip="@r.RecoveryTip">⚠</span>
+                                    }
+                                </td>
+                                <td class="aer-num">@r.SlotsChanged</td>
+                                <td class="aer-focus">
+                                    @if (r.Focus.Count == 0)
+                                    {
+                                        <span class="aer-none">no focus set</span>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var f in r.Focus)
+                                        {
+                                            <span class="aer-chip" data-tooltip="@f.Label">
+                                                <img src="@f.Icon" alt="@f.Label" />@f.Mult
+                                            </span>
+                                        }
+                                        @if (r.ExpectedLevel > 0)
+                                        {
+                                            <span class="aer-chip aer-levels"
+                                                  data-tooltip="Expected upgrade level. Gear is scored, and the Upg. levels budget is measured, against this level rather than each item's own ceiling.">
+                                                <img src="png/LevelUpIcon.png" alt="Expected level" />@r.ExpectedLevel
+                                            </span>
+                                        }
+                                    }
+                                </td>
+                                <td class="aer-gains">
+                                    @if (r.Skipped)
+                                    {
+                                        <span class="aer-none">left alone</span>
+                                    }
+                                    else if (r.StatDeltas.Count == 0)
+                                    {
+                                        <span class="aer-none">no change</span>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var g in r.StatDeltas)
+                                        {
+                                            <span class="aer-chip @(g.Delta > 0 ? "aer-up" : "aer-down")"
+                                                  data-tooltip="@(string.IsNullOrEmpty(g.Html) ? ParityTip(g) : g.Html)">
+                                                @(g.Delta > 0 ? "+" : "")@g.Delta<img src="@g.Icon" alt="@g.Label" />
+                                                @if (g.Delta < 0)
+                                                {
+                                                    <span class="aer-parity">@(g.ParityLevels is null ? "∞" : "▲" + g.ParityLevels)</span>
+                                                }
+                                            </span>
+                                        }
+                                    }
+                                </td>
+                                <td class="aer-num aer-levels">
+                                    @if (r.BreakEvenLevels is null && (r.CannotRecover || r.OverBudget))
+                                    {
+                                        <span class="aer-breakeven">(∞)</span>
+                                    }
+                                    else if (r.BreakEvenLevels > 0)
+                                    {
+                                        <span class="aer-breakeven" data-tooltip="Upgrade levels that go purely on returning to the stats this hero already had. Only what is left over is an actual improvement.">(@r.BreakEvenLevels)</span>
+                                    }
+                                    @(Math.Max(0, r.UpgradeLevels - (r.BreakEvenLevels ?? 0)))
+                                </td>
+                                <td class="aer-num">
+                                    @if (r.Skipped)
+                                    {
+                                        <span class="aer-none">—</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="@(r.AfterUpgradeDelta > 0 ? "aer-up" : (r.AfterUpgradeDelta < 0 ? "aer-down" : ""))">
+                                            @(r.AfterUpgradeDelta > 0 ? "+" : "")@r.AfterUpgradeDelta
+                                        </span>
+                                        @if (r.UpgradeLevels > 0)
+                                        {
+                                            <span class="aer-parity">▲@r.UpgradeLevels</span>
+                                        }
+                                    }
+                                </td>
+                                <td>
+                                    <button type="button"
+                                            class="aer-lock @(IsPanelLocked(r.PanelId) ? "aer-lock--on" : "")"
+                                            @onclick="() => ToggleReportLock(r.PanelId)"
+                                            @onclick:stopPropagation="true"
+                                            data-tooltip="@(IsPanelLocked(r.PanelId)
+                                                ? "Locked: this hero keeps its current gear and its items stay claimed. Click to unlock and re-run."
+                                                : "Lock this hero so the run leaves it alone, then re-run.")">
+                                        @(IsPanelLocked(r.PanelId) ? "🔒" : "🔓")
+                                    </button>
+                                </td>
+                            </tr>
+
+                            @if (_expandedPanelId == r.PanelId)
+                            {
+                                <tr class="aer-detail-row">
+                                    <td colspan="8">
+                                        <div class="aer-detail">
+
+                                            <div class="aer-detail-col">
+                                                <div class="aer-detail-title">
+                                                    Given to another hero
+                                                    <span class="aer-detail-hint">refuse a hand-over to keep the piece here; it stays available to everyone else</span>
+                                                </div>
+                                                @if (r.Lost.Count == 0)
+                                                {
+                                                    <div class="aer-none">Nothing taken from this hero.</div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="aer-tiles">
+                                                        @foreach (var l in r.Lost)
+                                                        {
+                                                            <div class="aer-tilebox" data-tooltip="@($"{l.Slot}: {Esc(ItemLabel(l.Item))} went to {Esc(l.TakenByHero)}")">
+                                                                @ItemTile(l.Item)
+                                                                <div class="aer-tilecap">→ @l.TakenByHero</div>
+                                                                <button type="button"
+                                                                        class="aer-deny @(IsDenied(l.TakenByPanelId, l.Item.Idx) ? "aer-deny--on" : "")"
+                                                                        @onclick:stopPropagation="true"
+                                                                        @onclick="@(() => IsDenied(l.TakenByPanelId, l.Item.Idx)
+                                                                            ? ClearConstraint(l.TakenByPanelId, l.Item.Idx)
+                                                                            : DenyItemForHero(l.TakenByPanelId, l.Item.Idx))"
+                                                                        data-tooltip="@(IsDenied(l.TakenByPanelId, l.Item.Idx)
+                                                                            ? $"Refused: {l.TakenByHero} may not take this piece. Click to allow it again."
+                                                                            : $"Refuse this hand-over: {l.TakenByHero} will not be given this piece. Any other hero still can.")">
+                                                                    <img src="png/EquipmentOverlay_InvalidIcon.png" alt="" />
+                                                                </button>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+
+                                            <div class="aer-detail-col">
+                                                <div class="aer-detail-title">
+                                                    Changes on this hero
+                                                    <span class="aer-detail-hint">hover a pair for its stat effect; keep the old piece, or refuse the new one</span>
+                                                </div>
+                                                @if (r.Changes.Count == 0)
+                                                {
+                                                    <div class="aer-none">No slots changed.</div>
+                                                }
+                                                else
+                                                {
+                                                    @foreach (var c in r.Changes)
+                                                    {
+                                                        <div class="aer-change" data-tooltip="@c.StatHtml">
+                                                            <span class="aer-change-slot">@c.Slot</span>
+
+                                                            @if (c.Before is not null)
+                                                            {
+                                                                <span class="aer-tilebox aer-tilebox--sm">
+                                                                    @ItemTile(c.Before)
+                                                                    <button type="button"
+                                                                            class="aer-pin @(IsPinned(r.PanelId, c.Before.Idx) ? "aer-pin--on" : "")"
+                                                                            @onclick:stopPropagation="true"
+                                                                            @onclick="@(() => IsPinned(r.PanelId, c.Before!.Idx)
+                                                                                ? ClearConstraint(r.PanelId, c.Before!.Idx)
+                                                                                : PinItemForHero(r.PanelId, c.Before!.Idx))"
+                                                                            data-tooltip="@(IsPinned(r.PanelId, c.Before.Idx)
+                                                                                ? "Kept: this hero holds on to this piece for the rest of the session. Click to release."
+                                                                                : "Keep this piece on this hero. Applies while this report is open only - the panel is not left locked afterwards.")">🔒</button>
+                                                                </span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="aer-empty-slot">empty</span>
+                                                            }
+
+                                                            <span class="aer-change-arrow">→</span>
+
+                                                            @if (c.After is not null)
+                                                            {
+                                                                <span class="aer-tilebox aer-tilebox--sm">
+                                                                    @ItemTile(c.After)
+                                                                    <button type="button"
+                                                                            class="aer-deny @(IsDenied(r.PanelId, c.After.Idx) ? "aer-deny--on" : "")"
+                                                                            @onclick:stopPropagation="true"
+                                                                            @onclick="@(() => IsDenied(r.PanelId, c.After!.Idx)
+                                                                                ? ClearConstraint(r.PanelId, c.After!.Idx)
+                                                                                : DenyItemForHero(r.PanelId, c.After!.Idx))"
+                                                                            data-tooltip="@(IsDenied(r.PanelId, c.After.Idx)
+                                                                                ? "Refused: this hero may not take this piece. Click to allow it again."
+                                                                                : "Refuse this piece for this hero. It stays available to every other hero.")">
+                                                                        <img src="png/EquipmentOverlay_InvalidIcon.png" alt="" />
+                                                                    </button>
+                                                                </span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="aer-empty-slot">removed</span>
+                                                            }
+                                                        </div>
+                                                    }
+                                                }
+                                            </div>
+
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        @if (_autoEquipReport.Count == 0)
+                        {
+                            <tr><td colspan="8" class="aer-empty">No hero panels to optimise.</td></tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="2">Total</td>
+                            <td class="aer-num">@_autoEquipReport.Sum(r => r.SlotsChanged)</td>
+                            <td colspan="2"></td>
+                            <td class="aer-num aer-levels">@_autoEquipReport.Sum(r => r.UpgradeLevels)</td>
+                            <td class="aer-num">
+                                <span class="@(_autoEquipReport.Sum(r => r.AfterUpgradeDelta) > 0 ? "aer-up" : (_autoEquipReport.Sum(r => r.AfterUpgradeDelta) < 0 ? "aer-down" : ""))">
+                                    @(_autoEquipReport.Sum(r => r.AfterUpgradeDelta) > 0 ? "+" : "")@_autoEquipReport.Sum(r => r.AfterUpgradeDelta)
+                                </span>
+                                @if (_autoEquipReport.Sum(r => r.UpgradeLevels) > 0)
+                                {
+                                    <span class="aer-parity">▲@_autoEquipReport.Sum(r => r.UpgradeLevels)</span>
+                                }
+                            </td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div class="aer-actions">
+                <button type="button" class="aer-btn aer-btn-ghost" disabled="@_autoEquipRunning" @onclick="RunAutoEquipAll">
+                    @if (_autoEquipRunning)
+                    {
+                        <span class="aer-spin" aria-hidden="true"></span><span>Calculating…</span>
+                    }
+                    else
+                    {
+                        <span>Run again</span>
+                    }
+                </button>
+                @if (_deniedPairs.Count + _pinnedPairs.Count > 0)
+                {
+                    <span class="aer-constraints">
+                        @_pinnedPairs.Count kept · @_deniedPairs.Count refused
+                        <button type="button" class="aer-btn aer-btn-ghost aer-btn-sm" @onclick="ClearAllConstraints">Reset</button>
+                    </span>
+                }
+                <div class="aer-spacer"></div>
+                <button type="button" class="aer-btn aer-btn-ghost" @onclick="DiscardAutoEquipPlan">Discard</button>
+                <button type="button" class="aer-btn aer-btn-primary" @onclick="ApplyAutoEquipPlan">Apply changes</button>
+            </div>
+        </div>
+    </div>
+}
 
         <TargetProfiles Targets="_targets" OnChanged="HandleTargetsChanged" OnRevert="HandleTargetsRevert" />
 
@@ -2005,6 +2342,1083 @@
         return Task.CompletedTask;
     }
 
+    // ===================== Auto Equip All =====================
+    //
+    // Runs Equip Best across every unlocked hero in Importance order, reserving each hero's
+    // picks before moving to the next so a later hero cannot strip an earlier one.
+    //
+    // It behaves as a dry run: the pass really does mutate the panels (Equip Best interleaves
+    // scoring with SelectRow, and EnforceCharacterMinimums swaps pieces afterwards, so there
+    // is no plan to compute without running it), but the loadouts are captured at the end and
+    // the pristine state is put straight back. Nothing is committed until Apply. That keeps
+    // the exact Equip Best behaviour instead of reimplementing it, and makes lock-and-rerun
+    // free because every run starts from the same untouched state.
+
+    private sealed class PanelLoadout
+    {
+        public int PanelId;
+        public Dictionary<string, ItemViewRow> Items = new();
+        public HashSet<string> ChangedSlots = new(StringComparer.Ordinal);
+    }
+
+    private sealed class AutoEquipHeroRow
+    {
+        public int PanelId;
+        public int Priority;
+        public string HeroName = "";
+        public string RatingMode = "";
+        public int ExpectedLevel;         // 0 = upgrade to the item's own ceiling
+        public bool Skipped;              // panel was locked, so it was left alone
+        public int BeforeRating, AfterRating;
+        public int BeforeSides, AfterSides;
+        public int SlotsChanged;
+        public int UpgradeLevels;         // upgrade levels needed on newly equipped items
+        // Raw stat movement, limited to the stats this hero's focus actually weighs - the
+        // number a player can act on, where a rating is an arbitrary internal scale.
+        public List<StatDelta> StatDeltas = new();
+        public List<FocusStat> Focus = new();
+        // Per-slot HTML breakdown shown when hovering the row. Tooltips render through
+        // MainLayout as a MarkupString, so icons and markup are allowed.
+        public string BreakdownHtml = "";
+
+        // Two different failures, deliberately not merged:
+        //   OverBudget    - recoverable, but only by upgrading past the target's expected level.
+        //   CannotRecover - not recoverable at all; the items' own level ceilings or the
+        //                   per-quality MaxStat cap put the old total out of reach.
+        public bool OverBudget;
+        public bool CannotRecover;
+        // Levels that go purely on getting back to where the hero already was. null = the
+        // deficit cannot be closed at all.
+        public int? BreakEvenLevels;
+        // Net stat movement once the new gear has been upgraded, across the focus stats only.
+        public int AfterUpgradeDelta;
+        public string RecoveryTip = "";
+
+        public List<LostItem> Lost = new();
+        public List<SlotChange> Changes = new();
+        // Read straight off StatDeltas so the totals column can never disagree with the chips
+        // it is summing.
+        public int TotalStatDelta => StatDeltas.Sum(d => d.Delta);
+        public int TotalParityLevels => StatDeltas.Where(d => d.ParityLevels.HasValue)
+                                                  .Sum(d => d.ParityLevels!.Value);
+
+        public int RatingDelta => AfterRating - BeforeRating;
+        public int SidesDelta => AfterSides - BeforeSides;
+        // The trade you actually care about: points bought per upgrade level spent.
+        public double GainPerLevel => UpgradeLevels <= 0 ? RatingDelta : (double)RatingDelta / UpgradeLevels;
+    }
+
+    // ParityLevels: for a negative delta, how many upgrade levels would bring the new gear
+    // back level with the old on that one stat. null = unreachable even at full upgrade.
+    private sealed record StatDelta(string Icon, string Label, int Delta, int? ParityLevels)
+    {
+        // Per-stat tooltip: which items to upgrade, and by how much, to break even on this
+        // one stat. Built from the same plan that produced ParityLevels, so the number on the
+        // chip and the list behind it can never disagree.
+        public string Html { get; init; } = "";
+    }
+
+    // One item's share of a parity plan.
+    private sealed record ParityStep(string Slot, ItemViewRow Item, int Levels, int FromShown, int ToShown);
+
+    // A piece this hero was wearing that the run handed to somebody else.
+    private sealed record LostItem(string Slot, ItemViewRow Item, int TakenByPanelId, string TakenByHero);
+
+    // One slot's before/after, with the per-item stat comparison as ready-made tooltip HTML.
+    private sealed record SlotChange(string Slot, ItemViewRow? Before, ItemViewRow? After, string StatHtml);
+    private sealed record FocusStat(string Icon, string Label, string Mult);
+
+    // Stat icons are per hero template, so they follow the hero on the panel.
+    private static string StatIconFor(DDHeroInfo? hinfo, DDStat stat)
+    {
+        string key = (hinfo != null && HeroTemplateData.Map.ContainsKey(hinfo.Template))
+            ? hinfo.Template
+            : "DunDefPlayers.HeroTemplateRecruit";
+        return HeroTemplateData.Map[key].StatIcons[(int)stat - 1];
+    }
+
+    // The stats a focus actually cares about, best-weighted first. A custom target exposes
+    // weights directly; a preset only has an ordered priority list.
+    private List<(DDStat stat, double weight)> FocusStatsFor(CharacterPanel panel)
+    {
+        var (preset, custom) = Ratings.ResolveMode(panel.GetRatingMode(), _targets);
+
+        if (custom is not null)
+            return Enumerable.Range(1, 10)
+                             .Where(i => custom.Weights[i] > 0)
+                             .OrderByDescending(i => custom.Weights[i])
+                             .Select(i => ((DDStat)i, custom.Weights[i]))
+                             .ToList();
+
+        if (preset is not null)
+            return preset.RatingStatsPriority
+                         .Distinct()
+                         .Select(st => (st, 1.0))
+                         .ToList();
+
+        return new List<(DDStat, double)>();
+    }
+
+    // How many upgrade levels it would take to claw a negative stat delta back to parity.
+    //
+    // One upgrade level is exactly one stat point (EvalWeightedTarget spends levelsLeft into
+    // UpgradedStats 1:1), so this is a question of where those points may legally go: only onto
+    // items that already roll the stat at all, capped per item by MaxStat, and paid for out of
+    // each item's remaining levels up to the target's expected level. Armour multiplies by its
+    // set bonus, so the pieces with the best bonus are filled first.
+    //
+    // Per stat and independent: spending levels on one stat is spending them on no other, and
+    // two figures in the same row may not be satisfiable at once.
+    // Returns the cheapest allocation of upgrade levels that erases a stat deficit, or null if
+    // the gear cannot get there at all. Slots are keyed so the caller can name them.
+    private static (int Total, List<ParityStep> Steps)? PlanParity(
+        IEnumerable<KeyValuePair<string, ItemViewRow>> afterBySlot, int stat, int deficit, int expectedLevel)
+    {
+        var steps = new List<ParityStep>();
+        if (deficit <= 0) return (0, steps);
+
+        var candidates = afterBySlot
+            .Where(kv => kv.Value.Stats[stat] != 0)   // a stat the item never rolled cannot be upgraded onto it
+            .Select(kv => new
+            {
+                Slot = kv.Key,
+                Item = kv.Value,
+                Bonus = kv.Value.IsArmor ? kv.Value.SetBonus : 1.0f,
+                Cur = kv.Value.Stats[stat],
+                Cap = Math.Min(
+                        Math.Max(0, kv.Value.MaxStat - kv.Value.Stats[stat]),
+                        Math.Max(0, (expectedLevel > 0 ? Math.Min(kv.Value.MaxLevel, expectedLevel) : kv.Value.MaxLevel) - kv.Value.Level))
+            })
+            .Where(c => c.Cap > 0)
+            .OrderByDescending(c => c.Bonus)   // a level is worth more on a better set bonus
+            .ToList();
+
+        int total = 0;
+        int gained = 0;
+
+        foreach (var c in candidates)
+        {
+            int fromShown = (int)Math.Ceiling(c.Cur * c.Bonus);
+            int prevShown = fromShown;
+            int used = 0;
+
+            for (int k = 1; k <= c.Cap; k++)
+            {
+                int shown = (int)Math.Ceiling((c.Cur + k) * c.Bonus);
+                gained += shown - prevShown;
+                prevShown = shown;
+                used++;
+                total++;
+
+                if (gained >= deficit)
+                {
+                    steps.Add(new ParityStep(c.Slot, c.Item, used, fromShown, prevShown));
+                    return (total, steps);
+                }
+            }
+
+            if (used > 0)
+                steps.Add(new ParityStep(c.Slot, c.Item, used, fromShown, prevShown));
+        }
+
+        return null;   // cannot reach parity on this stat with this gear
+    }
+
+    // Erases every stat deficit in one allocation, with each item's levels as a single shared
+    // pool. This is the difference between "96 levels for damage" and "17 for range" being
+    // individually affordable and being affordable together: both draw on the same boots.
+    //
+    // Comparing the sum of the per-stat figures against the loadout's total spare levels is not
+    // good enough - it would count levels on items that do not roll the stat in question.
+    private sealed class StatPlan
+    {
+        public int Levels;
+        public List<ParityStep> Steps = new();
+        public bool Satisfied;
+    }
+
+    // Erases every stat deficit in ONE allocation, with each item's levels as a single shared
+    // pool, so stats compete for the same gear. Every figure in the report is read off this one
+    // plan - the per-stat chips, their tooltips and the column total - so they always add up.
+    //
+    // Scoped by the caller to the newly equipped items: upgrading a piece the run did not touch
+    // was available anyway and is not part of what this swap costs.
+    private static (int Total, bool Feasible, Dictionary<int, StatPlan> ByStat) PlanAllStats(
+        Dictionary<string, ItemViewRow> pool, List<(int stat, int deficit)> deficits, int expectedLevel)
+    {
+        var items = pool.ToList();
+
+        var budget = new Dictionary<int, int>();
+        foreach (var kv in items)
+            budget[kv.Value.Idx] = Math.Max(0,
+                (expectedLevel > 0 ? Math.Min(kv.Value.MaxLevel, expectedLevel) : kv.Value.MaxLevel) - kv.Value.Level);
+
+        var added = new Dictionary<(int idx, int stat), int>();
+        var byStat = new Dictionary<int, StatPlan>();
+
+        int total = 0;
+        bool feasible = true;
+
+        // Biggest hole first: it has the fewest ways to be filled.
+        foreach (var (stat, deficit) in deficits.OrderByDescending(d => d.deficit))
+        {
+            var plan = new StatPlan();
+            byStat[stat] = plan;
+
+            int remaining = deficit;
+
+            foreach (var kv in items.Where(kv => kv.Value.Stats[stat] != 0)
+                                    .OrderByDescending(kv => kv.Value.IsArmor ? kv.Value.SetBonus : 1.0f))
+            {
+                if (remaining <= 0) break;
+
+                var r = kv.Value;
+                float bonus = r.IsArmor ? r.SetBonus : 1.0f;
+                added.TryGetValue((r.Idx, stat), out int already);
+
+                int cap = Math.Min(Math.Max(0, r.MaxStat - r.Stats[stat] - already), budget[r.Idx]);
+                if (cap <= 0) continue;
+
+                int cur = r.Stats[stat] + already;
+                int fromShown = (int)Math.Ceiling(cur * bonus);
+                int prevShown = fromShown;
+                int used = 0;
+
+                for (int k = 1; k <= cap && remaining > 0; k++)
+                {
+                    int shown = (int)Math.Ceiling((cur + k) * bonus);
+                    remaining -= shown - prevShown;
+                    prevShown = shown;
+                    used++;
+                }
+
+                budget[r.Idx] -= used;
+                added[(r.Idx, stat)] = already + used;
+                total += used;
+
+                plan.Levels += used;
+                plan.Steps.Add(new ParityStep(kv.Key, r, used, fromShown, prevShown));
+            }
+
+            plan.Satisfied = remaining <= 0;
+            if (!plan.Satisfied) feasible = false;
+        }
+
+        return (total, feasible, byStat);
+    }
+
+    // Thin wrapper for callers that only want the level count.
+    private static int? LevelsToParity(IEnumerable<ItemViewRow> afterItems, int stat, int deficit, int expectedLevel)
+    {
+        var plan = PlanParity(
+            afterItems.Select((r, i) => new KeyValuePair<string, ItemViewRow>(r.CurrentEquippedSlot ?? i.ToString(), r)),
+            stat, deficit, expectedLevel);
+        return plan?.Total;
+    }
+
+    // One item's contribution to a stat as the hero card would show it. Mirrors
+    // StatTotalsForGear: raw current stats, armour set bonus as a multiplier, and no bonus on
+    // negative values.
+    private static int ShownStatFor(ItemViewRow? r, int stat)
+    {
+        if (r is null) return 0;
+        int raw = r.Stats[stat];
+        float mult = r.IsArmor ? r.SetBonus : 1.0f;
+        if (raw < 0) mult = 1.0f;
+        return (int)Math.Ceiling(mult * raw);
+    }
+
+    private static string Esc(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
+
+    // Stat totals for the loadout the hero would actually end up with: the newly equipped
+    // pieces upgraded the way this focus would spend their levels, everything else left exactly
+    // as it is. Untouched gear is not simulated because its levels were always available to
+    // spend and are not part of what this swap buys.
+    private int[] StatTotalsAfterUpgrades(CharacterPanel panel,
+                                          Dictionary<string, ItemViewRow> after,
+                                          Dictionary<string, ItemViewRow> newGear)
+    {
+        var (preset, custom) = Ratings.ResolveMode(panel.GetRatingMode(), _targets);
+        bool dps = _ui.DPSMode == "DPS";
+
+        var totals = new int[11];
+
+        foreach (var kv in after)
+        {
+            var r = kv.Value;
+            bool isNew = newGear.ContainsKey(kv.Key);
+
+            int[] stats;
+            if (isNew)
+                Ratings.EvalPreserving(r, preset, custom, dps, out stats);
+            else
+                stats = r.Stats;
+
+            for (int i = 1; i < 11; i++)
+            {
+                int baseStat = stats[i];
+                float mult = r.IsArmor ? r.SetBonus : 1.0f;
+                if (baseStat < 0) mult = 1.0f;
+                totals[i] += (int)Math.Ceiling(mult * baseStat);
+            }
+        }
+
+        return totals;
+    }
+
+    // "x1", "x4", "x.5" - the leading zero is dropped because the focus column is tight and
+    // "x0.5" costs three characters to say what two can. InvariantCulture is not optional here:
+    // under a French locale the default would emit "0,5".
+    private static string FormatWeight(double w)
+    {
+        string t = w.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        if (t.StartsWith("0.")) t = t.Substring(1);
+        return "x" + t;
+    }
+
+    // "Trans Wyvern Boots (lvl 200/200)", or "(empty)" for a slot that was or becomes bare.
+    private static string DescribeItem(ItemViewRow? r) =>
+        r is null
+            ? "<i>(empty)</i>"
+            : $"{Esc(r.Quality)} {Esc(string.IsNullOrWhiteSpace(r.PlainName) ? r.Name : r.PlainName)} <span style='opacity:.7'>(lvl {r.Level}/{r.MaxLevel})</span>";
+
+    // Tooltip for one stat chip: this stat's share of the joint upgrade plan - which of the
+    // newly equipped items to upgrade and by how much. Same plan the chip's number comes from,
+    // so the listed levels always sum to the number on the chip.
+    private string BuildStatTooltip(DDHeroInfo? hinfo, DDStat stat, int delta,
+                                    StatPlan? plan, bool withinTarget, int expectedLevel)
+    {
+        string icon = StatIconFor(hinfo, stat);
+        string name = Ratings.StatAbbreviation(stat);
+
+        var sb = new StringBuilder();
+        sb.Append("<div style='max-width:440px;text-align:left'>");
+        sb.Append("<div style='display:flex;align-items:center;gap:5px;font-weight:700'>");
+        sb.Append($"<img src='{Esc(icon)}' style='width:15px;height:15px;object-fit:contain' />{Esc(name)}");
+        sb.Append(delta >= 0
+            ? $"<span style='color:#4ade80'>&nbsp;+{delta}</span>"
+            : $"<span style='color:#ff8a8a'>&nbsp;{delta}</span>");
+        sb.Append("</div>");
+
+        if (delta >= 0)
+        {
+            sb.Append("<div style='opacity:.75'>Already up on this stat &mdash; nothing to upgrade.</div></div>");
+            return sb.ToString();
+        }
+
+        if (plan is null || plan.Steps.Count == 0)
+        {
+            sb.Append("<div style='color:#7cb2ff'>The new gear cannot take upgrades for this stat at all &mdash; it does not roll it, or it is already at the quality cap.</div></div>");
+            return sb.ToString();
+        }
+
+        sb.Append($"<div style='opacity:.75;margin:3px 0'>Upgrade these to break even{(plan.Satisfied ? "" : " (as far as it goes)")}:</div>");
+
+        foreach (var st in plan.Steps)
+        {
+            string label = string.IsNullOrWhiteSpace(st.Item.PlainName) ? st.Item.Name : st.Item.PlainName;
+            sb.Append("<div style='display:flex;align-items:center;gap:4px'>");
+            sb.Append($"<span style='min-width:66px;font-weight:650'>{Esc(st.Slot)}</span>");
+            sb.Append($"<span style='opacity:.8'>{st.FromShown}</span>&rarr;<span style='font-weight:650'>{st.ToShown}</span>");
+            sb.Append($"<span style='color:#7cb2ff;font-weight:650'>&nbsp;&#9650;{st.Levels} lvl</span>");
+            sb.Append($"<span style='opacity:.6'>&nbsp;{Esc(st.Item.Quality)} {Esc(label)}</span>");
+            sb.Append("</div>");
+        }
+
+        sb.Append("<div style='margin-top:4px;border-top:1px solid rgba(127,127,127,.4);padding-top:3px'>");
+        if (plan.Satisfied)
+            sb.Append($"Total <span style='color:#7cb2ff;font-weight:650'>&#9650;{plan.Levels} levels</span> for this stat{(withinTarget ? "" : $", which needs upgrading past the expected level of {expectedLevel}")}.");
+        else
+            sb.Append("Even spending every available level on this stat does not get back to the old total.");
+        sb.Append("</div></div>");
+        return sb.ToString();
+    }
+
+    // The stat lines for a single slot swap: old shown value -> new shown value, plus the
+    // levels that would put the new piece level with the old one on that stat. Shared by the
+    // row tooltip and the expanded detail so the two always read the same.
+    private string SlotStatLines(DDHeroInfo? hinfo, ItemViewRow? b, ItemViewRow? a,
+                                 List<(DDStat stat, double weight)> focusStats, int expectedLevel)
+    {
+        var sb = new StringBuilder();
+        bool anyStat = false;
+
+        foreach (var f in focusStats)
+        {
+            int stat = (int)f.stat;
+            int bv = ShownStatFor(b, stat);
+            int av = ShownStatFor(a, stat);
+            if (bv == av) continue;
+
+            anyStat = true;
+            string icon = StatIconFor(hinfo, f.stat);
+            string colour = av >= bv ? "#4ade80" : "#ff8a8a";
+
+            sb.Append("<div style='display:flex;align-items:center;gap:4px'>");
+            sb.Append($"<img src='{Esc(icon)}' style='width:14px;height:14px;object-fit:contain' />");
+            sb.Append($"<span style='opacity:.8'>{bv}</span>&rarr;<span style='color:{colour};font-weight:650'>{av}</span>");
+
+            if (av < bv)
+            {
+                int? parity = a is null ? null : LevelsToParity(new[] { a }, stat, bv - av, expectedLevel);
+                sb.Append(parity is null
+                    ? "<span style='color:#7cb2ff'>&nbsp;cannot match</span>"
+                    : $"<span style='color:#7cb2ff'>&nbsp;&#9650;{parity} lvl to match</span>");
+            }
+
+            sb.Append("</div>");
+        }
+
+        if (!anyStat)
+            sb.Append("<div style='opacity:.6'><i>no change on the focus stats</i></div>");
+
+        return sb.ToString();
+    }
+
+    // ===== In-game style item comparison =====
+    //
+    // Rows, in the order the game shows them: resistances, hero stats, tower stats, abilities,
+    // then weapon stats four to a row. Values are the items' own current numbers - no set bonus
+    // and no upgrade simulation - because this compares two pieces of gear, not two loadouts.
+
+    private static string CmpCell(string icon, string label, int before, int after, string suffix = "")
+    {
+        string style = after > before ? "color:#4ade80;font-weight:650"
+                     : after < before ? "color:#ff8a8a;font-weight:650"
+                     : "opacity:.75";
+
+        return "<div style='display:flex;align-items:center;gap:3px;min-width:78px'>"
+             + $"<img src='{Esc(icon)}' title='{Esc(label)}' style='width:15px;height:15px;object-fit:contain' />"
+             + $"<span style='opacity:.6'>{before}{suffix}</span>"
+             + "<span style='opacity:.45'>&rarr;</span>"
+             + $"<span style='{style}'>{after}{suffix}</span>"
+             + "</div>";
+    }
+
+    private static string CmpRow(string inner) =>
+        string.IsNullOrEmpty(inner)
+            ? ""
+            : $"<div style='display:flex;flex-wrap:wrap;gap:8px;margin:2px 0'>{inner}</div>";
+
+    // Resist slots. View.cs and ItemDebugReport both order them Generic / Poison / Fire /
+    // Lightning; CharacterPanel.GetResistIcon disagrees for 1-3, which looks like a bug there.
+    // Following the two that agree.
+    private static readonly (int idx, string icon, string label)[] ResistSlots =
+    {
+        (0, "png/item/Stat_Icon_DamageResistance_Generic.png",   "Generic resistance"),
+        (1, "png/item/Stat_Icon_DamageResistance_Poison.png",    "Poison resistance"),
+        (2, "png/item/Stat_Icon_DamageResistance_Fire.png",      "Fire resistance"),
+        (3, "png/item/Stat_Icon_DamageResistance_Lightning.png", "Lightning resistance"),
+    };
+
+    // The save stores an ordinal for the weapon's bonus damage type, and nothing in the code
+    // base has ever mapped it to an element. Unknown ordinals fall back to the generic icon
+    // rather than guessing wrong.
+    private static string ElementalIcon(int typeIndex) => typeIndex switch
+    {
+        2 => "png/item/Stat_Icon_DamageResistance_Fire.png",
+        4 => "png/item/Stat_Icon_DamageResistance_Lightning.png",
+        7 => "png/item/Stat_Icon_DamageResistance_Poison.png",
+        _ => "png/item/Stat_Icon_DamageResistance_Generic.png",
+    };
+
+    private string BuildItemComparison(DDHeroInfo? hinfo, ItemViewRow? b, ItemViewRow? a)
+    {
+        int St(ItemViewRow? r, DDStat st) => r is null ? 0 : r.Stats[(int)st];
+        int Rs(ItemViewRow? r, int i) => r is null ? 0 : r.Resists[i];
+
+        var sb = new StringBuilder();
+
+        // 1 - resistances, always shown, zeroes included
+        var res = new StringBuilder();
+        foreach (var (idx, icon, label) in ResistSlots)
+            res.Append(CmpCell(icon, label, Rs(b, idx), Rs(a, idx), "%"));
+        sb.Append(CmpRow(res.ToString()));
+
+        // 2 - hero stats
+        var hero = new StringBuilder();
+        foreach (var st in new[] { DDStat.HeroHealth, DDStat.HeroDamage, DDStat.HeroSpeed, DDStat.HeroCastRate })
+            hero.Append(CmpCell(StatIconFor(hinfo, st), Ratings.StatAbbreviation(st), St(b, st), St(a, st)));
+        sb.Append(CmpRow(hero.ToString()));
+
+        // 3 - tower stats
+        var tower = new StringBuilder();
+        foreach (var st in new[] { DDStat.TowerHealth, DDStat.TowerDamage, DDStat.TowerRange, DDStat.TowerRate })
+            tower.Append(CmpCell(StatIconFor(hinfo, st), Ratings.StatAbbreviation(st), St(b, st), St(a, st)));
+        sb.Append(CmpRow(tower.ToString()));
+
+        // 4 - abilities, on the fixed Monk art
+        var ab = new StringBuilder();
+        ab.Append(CmpCell("png/AB1/Monk AB1.png", "Hero ability 1",
+                          St(b, DDStat.HeroAbility1), St(a, DDStat.HeroAbility1)));
+        ab.Append(CmpCell("png/AB2/Hero Boost Monk AB2.png", "Hero ability 2",
+                          St(b, DDStat.HeroAbility2), St(a, DDStat.HeroAbility2)));
+        sb.Append(CmpRow(ab.ToString()));
+
+        // 5 - weapon stats, four to a row, each hidden unless one side actually carries it
+        bool isWeapon = (b?.Type == "Weapon") || (a?.Type == "Weapon");
+        if (isWeapon)
+        {
+            int elemType = a?.WeaponAdditionalDamageTypeIndex != 0
+                ? (a?.WeaponAdditionalDamageTypeIndex ?? 0)
+                : (b?.WeaponAdditionalDamageTypeIndex ?? 0);
+
+            var weaponStats = new (string icon, string label, int before, int after)[]
+            {
+                ("png/item/EquipmentStatIcon_BaseDamage.png",          "Base damage",         b?.WeaponDamageBonus ?? 0,                 a?.WeaponDamageBonus ?? 0),
+                ("png/item/EquipmentStatIcon_RangedDamage.png",        "Ranged damage",       b?.WeaponAltDamageBonus ?? 0,              a?.WeaponAltDamageBonus ?? 0),
+                (ElementalIcon(elemType),                              "Elemental damage",    b?.WeaponAdditionalDamageAmount ?? 0,      a?.WeaponAdditionalDamageAmount ?? 0),
+                ("png/item/EquipmentStatIcon_KnockbackBonus.png",      "Knockback",           b?.WeaponKnockbackBonus ?? 0,              a?.WeaponKnockbackBonus ?? 0),
+                ("png/item/EquipmentStatIcon_ChargeSpeed.png",         "Charge speed",        b?.WeaponChargeSpeedBonus ?? 0,            a?.WeaponChargeSpeedBonus ?? 0),
+                ("png/item/EquipmentStatIcon_BlockingResistance.png",  "Blocking resistance", b?.WeaponBlockingBonus ?? 0,               a?.WeaponBlockingBonus ?? 0),
+                ("png/item/EquipmentStatIcon_ShotsPerSecond.png",      "Shots per second",    b?.WeaponShotsPerSecondBonus ?? 0,         a?.WeaponShotsPerSecondBonus ?? 0),
+                ("png/item/EquipmentStatIcon_ClipAmmo.png",            "Clip ammo",           b?.WeaponClipAmmoBonus ?? 0,               a?.WeaponClipAmmoBonus ?? 0),
+                ("png/item/EquipmentStatIcon_NumProjectiles.png",      "Projectile count",    b?.WeaponNumberOfProjectilesBonus ?? 0,    a?.WeaponNumberOfProjectilesBonus ?? 0),
+            };
+
+            var shown = weaponStats.Where(w => w.before != 0 || w.after != 0).ToList();
+            for (int i = 0; i < shown.Count; i += 4)
+            {
+                var chunk = new StringBuilder();
+                foreach (var w in shown.Skip(i).Take(4))
+                    chunk.Append(CmpCell(w.icon, w.label, w.before, w.after));
+                sb.Append(CmpRow(chunk.ToString()));
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    // Tooltip for one changed slot in the expanded detail: the two items and what swapping
+    // them does to this hero's focus stats.
+    private string BuildSlotTooltip(DDHeroInfo? hinfo, ItemViewRow? b, ItemViewRow? a,
+                                    List<(DDStat stat, double weight)> focusStats, int expectedLevel)
+    {
+        var sb = new StringBuilder();
+        sb.Append("<div style='max-width:600px;text-align:left'>");
+        sb.Append($"<div style='opacity:.85;margin-bottom:4px'>{DescribeItem(b)} &rarr; {DescribeItem(a)}</div>");
+        sb.Append(BuildItemComparison(hinfo, b, a));
+        sb.Append("<div style='margin-top:5px;border-top:1px solid rgba(127,127,127,.4);padding-top:4px'>");
+        sb.Append(SlotStatLines(hinfo, b, a, focusStats, expectedLevel));
+        sb.Append("</div></div>");
+        return sb.ToString();
+    }
+
+    // Per-slot, per-stat breakdown: old shown value -> new shown value, plus the levels that
+    // would put the new piece level with the old one on that stat. Built per slot rather than
+    // per loadout because that is the swap you would actually go and upgrade.
+    private string BuildBreakdown(DDHeroInfo? hinfo,
+                                  List<string> changedSlots,
+                                  Dictionary<string, ItemViewRow> before,
+                                  Dictionary<string, ItemViewRow> after,
+                                  List<(DDStat stat, double weight)> focusStats,
+                                  int expectedLevel)
+    {
+        if (changedSlots.Count == 0) return "";
+
+        var sb = new StringBuilder();
+        sb.Append("<div style='max-width:460px;text-align:left'>");
+
+        foreach (var slotName in changedSlots)
+        {
+            before.TryGetValue(slotName, out var b);
+            after.TryGetValue(slotName, out var a);
+
+            sb.Append("<div style='margin-bottom:6px'>");
+            sb.Append($"<div style='font-weight:700'>{Esc(slotName)}</div>");
+            sb.Append($"<div style='opacity:.85'>{DescribeItem(b)} &rarr; {DescribeItem(a)}</div>");
+
+            sb.Append(SlotStatLines(hinfo, b, a, focusStats, expectedLevel));
+            sb.Append("</div>");
+        }
+
+        sb.Append("</div>");
+        return sb.ToString();
+    }
+
+    // Constraints the user adds from the report, honoured by every re-run until the report is
+    // closed. Neither is written to panel state: they exist for the length of this session only,
+    // which is the point - "not really locked in the other panel after".
+    //
+    //   _deniedPairs : this hero may not receive this item. The item stays available to others.
+    //   _pinnedPairs : this hero keeps this item, so the run leaves that slot alone.
+    private readonly HashSet<(int panelId, int itemIdx)> _deniedPairs = new();
+    private readonly HashSet<(int panelId, int itemIdx)> _pinnedPairs = new();
+
+    private int? _expandedPanelId;
+
+    private bool _showAutoEquipReport;
+    private bool _autoEquipRunning;
+    private string _autoEquipFilterNote = "";
+    private List<AutoEquipHeroRow> _autoEquipReport = new();
+    private List<PanelLoadout>? _autoEquipBaseline;   // pristine, restored on Discard
+    private List<PanelLoadout>? _autoEquipPlan;       // what the run produced, applied on Apply
+
+    private List<PanelLoadout> CaptureLoadouts() =>
+        _panelSlots.Where(s => s.Panel is not null)
+                   .Select(s => new PanelLoadout
+                   {
+                       PanelId = s.Id,
+                       Items = new Dictionary<string, ItemViewRow>(s.Panel!.EquippedItems),
+                       ChangedSlots = new HashSet<string>(s.Panel!.GetChangedSlots(), StringComparer.Ordinal)
+                   })
+                   .ToList();
+
+    // Puts every panel back to a captured state. Both directions of the link have to be reset:
+    // the panel's slot dictionary and each row's CurrentEquippedSlot/CurrentEquippedPanel
+    // back-reference, which Equip Best reads to decide what is already taken.
+    private void RestoreLoadouts(List<PanelLoadout> snapshot)
+    {
+        BeginBulkEquip();
+        try
+        {
+            foreach (var s in _panelSlots)
+            {
+                if (s.Panel is null) continue;
+                foreach (var slotName in s.Panel.EquippedItems.Keys.ToList())
+                {
+                    var row = s.Panel.EquippedItems[slotName];
+                    row.CurrentEquippedSlot = "";
+                    row.CurrentEquippedPanel = null;
+                    s.Panel.ChangeEquipment(slotName, null);
+                }
+                s.Panel.ClearChangedSlots();
+            }
+
+            foreach (var pl in snapshot)
+            {
+                var panel = _panelSlots.FirstOrDefault(x => x.Id == pl.PanelId)?.Panel;
+                if (panel is null) continue;
+
+                foreach (var kv in pl.Items)
+                {
+                    panel.ChangeEquipment(kv.Key, kv.Value);
+                    kv.Value.CurrentEquippedSlot = kv.Key;
+                    kv.Value.CurrentEquippedPanel = panel;
+                }
+                if (pl.ChangedSlots.Count > 0)
+                    panel.MarkChangedSlots(pl.ChangedSlots);
+            }
+        }
+        finally
+        {
+            EndBulkEquip();
+        }
+    }
+
+    // Human-readable summary of the filters that shaped the candidate pool. Equip Best only
+    // considers rows with IsHidden == false, so the active filter really is part of the input
+    // and belongs at the top of the report.
+    private string DescribeActiveFilters()
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(_searchText))
+            parts.Add("search: " + _searchText.Trim());
+        if (_ui.SelectedTypes.Length > 0)
+            parts.Add("types: " + string.Join(", ", _ui.SelectedTypes));
+        if (_ui.SelectedSets.Length > 0)
+            parts.Add("sets: " + string.Join(", ", _ui.SelectedSets));
+        if (_ui.SelectedOther.Length > 0)
+            parts.Add(string.Join(", ", _ui.SelectedOther));
+        return parts.Count == 0 ? "none" : string.Join("  |  ", parts);
+    }
+
+    private int VisibleEligibleCount()
+    {
+        int n = 0;
+        for (int i = 0; i < _rows.Count; i++)
+            if (!_rows[i].IsHidden && _rows[i].IsEligibleForBest) n++;
+        return n;
+    }
+
+    private async Task RunAutoEquipAll()
+    {
+        if (_autoEquipRunning) return;
+        _autoEquipRunning = true;
+        StateHasChanged();
+        await Task.Yield();
+
+        try
+        {
+            _autoEquipBaseline = CaptureLoadouts();
+            _autoEquipFilterNote = DescribeActiveFilters();
+
+            var report = new List<AutoEquipHeroRow>();
+
+            // Reservation works by borrowing the existing panel lock: Equip Best already
+            // refuses to take items off a locked panel, so locking each hero as it finishes
+            // is exactly the "claimed gear" rule. Original flags are restored below, and
+            // SavePanelState is never called while they are borrowed.
+            var originalLocks = _panelSlots.ToDictionary(s => s.Id, s => s.IsLocked);
+
+            // A pinned item is expressed as a temporary slot lock: Equip Best already leaves a
+            // locked slot exactly as it is, and other heroes already treat its contents as
+            // untouchable. Snapshotted and put back in the finally, so nothing survives the run.
+            var originalSlotLocks = _panelSlots
+                .Where(s => s.Panel is not null)
+                .ToDictionary(s => s.Id, s => s.Panel!.GetLockedSlots().ToList());
+
+            if (_pinnedPairs.Count > 0)
+            {
+                foreach (var slot in _panelSlots.Where(s => s.Panel is not null))
+                {
+                    var pinnedHere = _pinnedPairs.Where(pp => pp.panelId == slot.Id)
+                                                 .Select(pp => pp.itemIdx)
+                                                 .ToHashSet();
+                    if (pinnedHere.Count == 0) continue;
+
+                    var slotsToLock = slot.Panel!.EquippedItems
+                        .Where(kv => pinnedHere.Contains(kv.Value.Idx))
+                        .Select(kv => kv.Key);
+
+                    slot.Panel.SetLockedSlots(originalSlotLocks[slot.Id].Concat(slotsToLock).Distinct());
+                }
+            }
+
+            BeginBulkEquip();
+            try
+            {
+                foreach (var slot in _panelSlots.Where(s => s.Panel is not null)
+                                                .OrderBy(s => s.Priority)
+                                                .ThenBy(s => s.Id)
+                                                .ToList())
+                {
+                    var panel = slot.Panel!;
+                    var beforeItems = panel.EquippedItems.ToDictionary(kv => kv.Key, kv => kv.Value);
+                    var (beforeRating, beforeSides) = panel.ScoreLoadout(beforeItems.Values);
+
+                    var focusStats = FocusStatsFor(panel);
+                    var hinfo = panel.SelectedHeroInfo;
+
+                    // The scorer budgets upgrades against the target's expected level, not the
+                    // item ceiling (EvalWeightedTarget's effectiveMaxLevel). The cost column has
+                    // to use the same budget or it reports levels the run never intended to spend.
+                    var panelCustom = Ratings.ResolveMode(panel.GetRatingMode(), _targets).custom;
+                    int expectedLevel = panelCustom?.ExpectedLevel ?? 0;
+
+                    // Only a custom target has real weights. A preset is an ordered priority
+                    // list, so stamping "x1" on each of its stats would invent a number.
+                    bool weighted = panelCustom is not null;
+
+                    var row = new AutoEquipHeroRow
+                    {
+                        PanelId = slot.Id,
+                        Priority = slot.Priority,
+                        HeroName = panel.SelectedHero ?? "(no hero)",
+                        RatingMode = panel.GetRatingMode(),
+                        ExpectedLevel = expectedLevel,
+                        BeforeRating = beforeRating,
+                        BeforeSides = beforeSides,
+                        AfterRating = beforeRating,
+                        AfterSides = beforeSides,
+                        Focus = focusStats.Take(5).Select(f => new FocusStat(
+                            StatIconFor(hinfo, f.stat),
+                            Ratings.StatAbbreviation(f.stat),
+                            weighted ? FormatWeight(f.weight) : ""
+                        )).ToList()
+                    };
+
+                    // Locked by the user: left exactly as it is, and its gear stays claimed
+                    // so nobody below it can take the pieces.
+                    if (originalLocks[slot.Id])
+                    {
+                        row.Skipped = true;
+                        report.Add(row);
+                        continue;
+                    }
+
+                    FindAndEquipBestPieces(panel);
+
+                    var afterItems = panel.EquippedItems.ToDictionary(kv => kv.Key, kv => kv.Value);
+                    var (afterRating, afterSides) = panel.ScoreLoadout(afterItems.Values);
+                    row.AfterRating = afterRating;
+                    row.AfterSides = afterSides;
+
+                    // Raw current stats on both sides - no upgrade simulation anywhere. This is
+                    // what the hero gains the moment the gear is swapped, before a single level
+                    // is spent. A negative here is therefore real and worth seeing: it means the
+                    // new piece is picked for its ceiling, and you pay the "Upg. levels" column
+                    // before you see the benefit.
+                    var statsBefore = panel.StatTotalsForGear(beforeItems.Values, atFullUpgrade: false);
+                    var statsAfter = panel.StatTotalsForGear(afterItems.Values, atFullUpgrade: false);
+
+                    // Collected here, resolved jointly below: stats share each item's levels.
+                    var deficits = new List<(int stat, int deficit)>();
+                    var statMoves = new List<(DDStat stat, int delta)>();
+                    foreach (var f in focusStats)
+                    {
+                        int d = statsAfter[(int)f.stat] - statsBefore[(int)f.stat];
+                        if (d == 0) continue;
+
+                        if (d < 0) deficits.Add(((int)f.stat, -d));
+                        statMoves.Add((f.stat, d));
+                    }
+
+                    // Count moved slots and the upgrade cost of whatever is newly worn.
+                    var changedSlots = new List<string>();
+                    foreach (var key in beforeItems.Keys.Union(afterItems.Keys))
+                    {
+                        beforeItems.TryGetValue(key, out var b);
+                        afterItems.TryGetValue(key, out var a);
+                        if ((b?.Idx ?? -1) == (a?.Idx ?? -1)) continue;
+
+                        changedSlots.Add(key);
+                        row.SlotsChanged++;
+                        if (a is not null)
+                        {
+                            int ceiling = expectedLevel > 0 ? Math.Min(a.MaxLevel, expectedLevel) : a.MaxLevel;
+                            row.UpgradeLevels += Math.Max(0, ceiling - a.Level);
+                        }
+                    }
+
+                    row.BreakdownHtml = BuildBreakdown(
+                        hinfo, changedSlots, beforeItems, afterItems, focusStats, expectedLevel);
+
+                    foreach (var slotName in changedSlots)
+                    {
+                        beforeItems.TryGetValue(slotName, out var bItem);
+                        afterItems.TryGetValue(slotName, out var aItem);
+                        row.Changes.Add(new SlotChange(slotName, bItem, aItem,
+                            BuildSlotTooltip(hinfo, bItem, aItem, focusStats, expectedLevel)));
+                    }
+
+                    // Everything below is scoped to the gear this swap actually put on, so the
+                    // break-even figure and the Upg. levels budget measure the same thing.
+                    var newGear = new Dictionary<string, ItemViewRow>();
+                    foreach (var slotName in changedSlots)
+                        if (afterItems.TryGetValue(slotName, out var newItem))
+                            newGear[slotName] = newItem;
+
+                    // Same allocation twice: capped at the expected level, and at the items'
+                    // real ceilings. Feasible at max but not at target is exactly "over budget".
+                    var jointAtTarget = PlanAllStats(newGear, deficits, expectedLevel);
+                    var jointAtMax = PlanAllStats(newGear, deficits, 0);
+
+                    row.CannotRecover = !jointAtMax.Feasible;
+                    row.OverBudget = jointAtMax.Feasible && !jointAtTarget.Feasible;
+
+                    row.BreakEvenLevels = jointAtTarget.Feasible ? jointAtTarget.Total
+                                        : jointAtMax.Feasible ? jointAtMax.Total
+                                        : null;
+
+                    // What the hero ends up with once the new gear's levels are spent, against
+                    // what it has right now. This is the number the swap is actually worth.
+                    var statsUpgraded = StatTotalsAfterUpgrades(panel, afterItems, newGear);
+                    foreach (var f in focusStats)
+                        row.AfterUpgradeDelta += statsUpgraded[(int)f.stat] - statsBefore[(int)f.stat];
+
+                    // Chips read their share off whichever plan is the operative one, so the
+                    // per-stat numbers always sum to the total shown in the column.
+                    bool usingTargetPlan = jointAtTarget.Feasible;
+                    var operative = usingTargetPlan ? jointAtTarget : jointAtMax;
+
+                    foreach (var (stat, delta) in statMoves)
+                    {
+                        operative.ByStat.TryGetValue((int)stat, out var sp);
+                        int? share = delta < 0 ? (sp is { Satisfied: true } ? sp.Levels : (int?)null) : null;
+
+                        row.StatDeltas.Add(new StatDelta(
+                            StatIconFor(hinfo, stat), Ratings.StatAbbreviation(stat), delta, share)
+                        {
+                            Html = BuildStatTooltip(hinfo, stat, delta, sp, usingTargetPlan, expectedLevel)
+                        });
+                    }
+
+                    if (row.CannotRecover)
+                    {
+                        row.RecoveryTip = "Cannot fully recover: even with every item taken to its own maximum level, the old totals cannot be matched. The quality's stat cap, or the stat not being rolled on the new gear at all, puts it out of reach.";
+                    }
+                    else if (row.OverBudget)
+                    {
+                        row.RecoveryTip = $"Over budget: breaking even needs {jointAtMax.Total} upgrade levels once the stats are sharing the same items, which does not fit inside the expected level of {expectedLevel}. Reachable if you upgrade past that target.";
+                    }
+
+                    report.Add(row);
+                    slot.IsLocked = true;   // claimed for the rest of this pass
+                }
+            }
+            finally
+            {
+                foreach (var s in _panelSlots)
+                {
+                    if (originalLocks.TryGetValue(s.Id, out var was)) s.IsLocked = was;
+                    if (s.Panel is not null && originalSlotLocks.TryGetValue(s.Id, out var slotLocks))
+                        s.Panel.SetLockedSlots(slotLocks);
+                }
+
+                EndBulkEquip();
+            }
+
+            _autoEquipPlan = CaptureLoadouts();
+
+            // Who ended up with each item, so a hero that lost a piece can say where it went.
+            // Only answerable once every hero has been processed.
+            var ownerInPlan = new Dictionary<int, int>();
+            foreach (var pl in _autoEquipPlan)
+                foreach (var kv in pl.Items)
+                    ownerInPlan[kv.Value.Idx] = pl.PanelId;
+
+            string HeroNameOf(int pid) =>
+                _panelSlots.FirstOrDefault(x => x.Id == pid)?.Panel?.SelectedHero ?? "(no hero)";
+
+            foreach (var r in report)
+            {
+                var baseItems = _autoEquipBaseline.FirstOrDefault(x => x.PanelId == r.PanelId)?.Items;
+                var planItems = _autoEquipPlan.FirstOrDefault(x => x.PanelId == r.PanelId)?.Items;
+                if (baseItems is null || planItems is null) continue;
+
+                var kept = planItems.Values.Select(v => v.Idx).ToHashSet();
+
+                foreach (var kv in baseItems)
+                {
+                    if (kept.Contains(kv.Value.Idx)) continue;              // still on this hero
+                    if (!ownerInPlan.TryGetValue(kv.Value.Idx, out var newOwner)) continue;  // back to the box
+                    if (newOwner == r.PanelId) continue;
+
+                    r.Lost.Add(new LostItem(kv.Key, kv.Value, newOwner, HeroNameOf(newOwner)));
+                }
+            }
+
+            // Roll back to pristine. Nothing is committed until Apply.
+            RestoreLoadouts(_autoEquipBaseline);
+
+            _autoEquipReport = report.OrderBy(r => r.Priority).ToList();
+            _showAutoEquipReport = true;
+        }
+        finally
+        {
+            _autoEquipRunning = false;
+            await UpdateCalculatedValues(false, true);
+            StateHasChanged();
+        }
+    }
+
+    // Lock/unlock straight from the report, then run again from the pristine state.
+    private async Task ToggleReportLock(int panelId)
+    {
+        var slot = _panelSlots.FirstOrDefault(s => s.Id == panelId);
+        if (slot is null) return;
+        slot.IsLocked = !slot.IsLocked;
+        SavePanelState();
+        await RunAutoEquipAll();
+    }
+
+    // Same layered atlas composition the character sheet uses, so a piece looks identical here.
+    // atlasIcons.startAutoRender watches document.body, so tiles rendered into the report get
+    // composited without any extra call.
+    private RenderFragment ItemTile(ItemViewRow r) =>
+    @<span class="aer-tile">
+        <img class="frame" src="png/equipFrame.png" alt="" />
+        <img class="atlas-icon overlay" alt="" data-size="64"
+             data-l1x="@r.IconX" data-l1y="@r.IconY"
+             data-l2x="@r.IconX1" data-l2y="@r.IconY1" data-l2t="@r.Color1"
+             data-l3x="@r.IconX2" data-l3y="@r.IconY2" data-l3t="@r.Color2" />
+    </span>;
+
+    private static string ItemLabel(ItemViewRow? r) =>
+        r is null ? "(empty)" : (string.IsNullOrWhiteSpace(r.PlainName) ? r.Name : r.PlainName);
+
+    private static string ParityTip(StatDelta g)
+    {
+        if (g.Delta >= 0) return g.Label;
+        return g.ParityLevels is null
+            ? $"{g.Label}: cannot match the old gear on this stat even at full upgrade"
+            : $"{g.Label}: {g.ParityLevels} upgrade level(s) on this stat to match the old gear";
+    }
+
+    private async Task DenyItemForHero(int panelId, int itemIdx)
+    {
+        _deniedPairs.Add((panelId, itemIdx));
+        _pinnedPairs.Remove((panelId, itemIdx));   // cannot both keep and refuse the same piece
+        await RunAutoEquipAll();
+    }
+
+    private async Task PinItemForHero(int panelId, int itemIdx)
+    {
+        _pinnedPairs.Add((panelId, itemIdx));
+        _deniedPairs.Remove((panelId, itemIdx));
+        await RunAutoEquipAll();
+    }
+
+    private async Task ClearAllConstraints()
+    {
+        _deniedPairs.Clear();
+        _pinnedPairs.Clear();
+        await RunAutoEquipAll();
+    }
+
+    private async Task ClearConstraint(int panelId, int itemIdx)
+    {
+        _deniedPairs.Remove((panelId, itemIdx));
+        _pinnedPairs.Remove((panelId, itemIdx));
+        await RunAutoEquipAll();
+    }
+
+    private bool IsDenied(int panelId, int itemIdx) => _deniedPairs.Contains((panelId, itemIdx));
+    private bool IsPinned(int panelId, int itemIdx) => _pinnedPairs.Contains((panelId, itemIdx));
+
+    private void ToggleExpanded(int panelId) =>
+        _expandedPanelId = _expandedPanelId == panelId ? null : panelId;
+
+    private bool IsPanelLocked(int panelId) =>
+        _panelSlots.FirstOrDefault(s => s.Id == panelId)?.IsLocked ?? false;
+
+    private async Task ApplyAutoEquipPlan()
+    {
+        if (_autoEquipPlan is null) { CloseAutoEquipReport(); return; }
+
+        var plan = _autoEquipPlan;
+        var baseline = _autoEquipBaseline;
+
+        RestoreLoadouts(plan);
+
+        // Light up what actually moved relative to where we started, so the panels show the
+        // result of the whole run rather than of the last hero processed.
+        if (baseline is not null)
+        {
+            foreach (var pl in plan)
+            {
+                var panel = _panelSlots.FirstOrDefault(x => x.Id == pl.PanelId)?.Panel;
+                if (panel is null) continue;
+
+                var b = baseline.FirstOrDefault(x => x.PanelId == pl.PanelId)?.Items
+                        ?? new Dictionary<string, ItemViewRow>();
+
+                var changed = b.Keys.Union(pl.Items.Keys)
+                               .Where(k => (b.TryGetValue(k, out var bv) ? bv.Idx : -1)
+                                        != (pl.Items.TryGetValue(k, out var av) ? av.Idx : -1))
+                               .ToList();
+                if (changed.Count > 0) panel.MarkChangedSlots(changed);
+            }
+        }
+
+        SavePanelState();
+        CloseAutoEquipReport();
+        await UpdateCalculatedValues(false, true);
+    }
+
+    private async Task DiscardAutoEquipPlan()
+    {
+        // The pristine state is already in place - the run rolled itself back. Restoring again
+        // is harmless and covers anything that moved gear while the report was open.
+        if (_autoEquipBaseline is not null)
+            RestoreLoadouts(_autoEquipBaseline);
+
+        CloseAutoEquipReport();
+        await UpdateCalculatedValues(false, true);
+    }
+
+    private void CloseAutoEquipReport()
+    {
+        _deniedPairs.Clear();
+        _pinnedPairs.Clear();
+        _expandedPanelId = null;
+        _showAutoEquipReport = false;
+        _autoEquipPlan = null;
+        _autoEquipBaseline = null;
+        _autoEquipReport = new();
+    }
+
     private Task HandleEquipBest(CharacterPanelSlot slot)
     {
         FindAndEquipBestPieces(slot.Panel);
@@ -2756,6 +4170,41 @@
         }                
     }
 
+    // Equip Best has to score with the hero's OWN focus, not the grid's. r.Rating follows
+    // _ui.RatingMode, which only syncs to a panel when you click it (and only if the active
+    // index actually changed) or double-click it. So on a fresh page load, or when the very
+    // click that runs Equip Best is also the click selecting the panel, the picker was scoring
+    // against a different hero's archetype - the panel showed a tower focus while the picker
+    // ranked for hero damage.
+    //
+    // Scores for the hero currently being geared, keyed by row Idx. Built once per run so the
+    // scoring pass, the equip pass, the weapon/pet pass and the minimum-repair pass can never
+    // disagree with each other.
+    private Dictionary<int, int>? _bestScoreCache;
+
+    private int ScoreFor(ItemViewRow r) =>
+        (_bestScoreCache is not null && _bestScoreCache.TryGetValue(r.Idx, out var v))
+            ? v
+            : r.Rating + (_ui.SidesAreImportant ? r.Sides / 2 : 0);
+
+    // Rebuilds the cache for one panel and hands back that panel's custom target, which
+    // replaces _activeCustomTarget everywhere in this path.
+    private Ratings.CustomTarget? BuildScoreCacheForPanel(CharacterPanel panel)
+    {
+        var (preset, custom) = Ratings.ResolveMode(panel.GetRatingMode(), _targets);
+        bool dps = _ui.DPSMode == "DPS";
+
+        var cache = new Dictionary<int, int>(_rows.Count);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            var r = _rows[i];
+            var (rating, sides) = Ratings.EvalPreserving(r, preset, custom, dps);
+            cache[r.Idx] = rating + (_ui.SidesAreImportant ? sides / 2 : 0);
+        }
+        _bestScoreCache = cache;
+        return custom;
+    }
+
     private void TestForBestPiece(string type, string set, int rating, Dictionary<string, int> BestPieces)
     {
         if (set == "Any")
@@ -2791,6 +4240,10 @@
         Dictionary<string, int> BestPieces = new Dictionary<string, int>();
         var hinfo = panel.SelectedHeroInfo;
 
+        // Score everything for THIS hero before any picking starts. panelTarget stands in for
+        // _activeCustomTarget below: that field tracks the grid, not this panel.
+        var panelTarget = BuildScoreCacheForPanel(panel);
+
         // Snapshot the loadout so the panel can light up whatever this run moves. Taken by slot
         // rather than by item, so a piece shuffled from one slot to another still reads as a
         // change in both.
@@ -2814,6 +4267,19 @@
                     lockedItems.Add(kv.Value.Idx);
         }
 
+        // Items the user has denied to this hero specifically. lockedItems already means
+        // "may not be pulled onto this panel" and is consulted by the scoring pass, the equip
+        // pass, EquipBestOfType and the minimum-repair pass, so folding denials in here covers
+        // every candidate path at once. Other heroes are unaffected - the item stays theirs to
+        // take.
+        if (_deniedPairs.Count > 0)
+        {
+            int thisPanelId = _panelSlots.FirstOrDefault(x => x.Panel == panel)?.Id ?? -1;
+            if (thisPanelId >= 0)
+                foreach (var (pid, idx) in _deniedPairs)
+                    if (pid == thisPanelId) lockedItems.Add(idx);
+        }
+
         // This panel's own locked slots are handled positionally rather than by item: the slot
         // keeps whatever it holds (including nothing), and every pick that would land there is
         // discarded. Resolved up front, before the equip pass starts moving things around.
@@ -2831,7 +4297,7 @@
             if (!r.IsHidden && r.IsEligibleForBest && !ExcludedQualities.Contains(r.Quality) && !lockedItems.Contains(r.Idx)
                 && !LandsInLockedSlot(r))
             {
-                TestForBestPiece(r.Type, r.Set, r.Rating + (_ui.SidesAreImportant ? r.Sides/2:0), BestPieces);
+                TestForBestPiece(r.Type, r.Set, ScoreFor(r), BestPieces);
             }
         }
 
@@ -2863,9 +4329,18 @@
 
         string NameString = "";
 
-        for (int i = 0; i < _rows.Count; i++)
+        // Ties go to what this hero already wears. Two pieces of equal rating are
+        // interchangeable, so swapping them costs upgrade levels, reports a "change" worth
+        // zero points, and makes a re-run look productive when nothing improved. Materialised
+        // up front: SelectRow reassigns CurrentEquippedPanel as it goes, and a lazy sequence
+        // would re-evaluate mid-iteration and visit rows twice. Stable within each group, so
+        // the pass stays deterministic and a second run is a no-op.
+        var equipPassOrder = _rows.Where(x => x.CurrentEquippedPanel == panel)
+                                  .Concat(_rows.Where(x => x.CurrentEquippedPanel != panel))
+                                  .ToList();
+
+        foreach (var r in equipPassOrder)
         {
-            var r = _rows[i];
             if (r.IsHidden || !r.IsEligibleForBest || lockedItems.Contains(r.Idx)) continue;
             if (LandsInLockedSlot(r)) continue;
 
@@ -2880,11 +4355,11 @@
                 if (BestPieces.ContainsKey(typeString))
                 {
                     int rating = BestPieces[typeString];
-                    if ((r.Rating + (_ui.SidesAreImportant ?  r.Sides / 2 : 0)) == rating)
+                    if (ScoreFor(r) == rating)
                     {
                         BestPieces[typeString] = -99999;
                         NameString += r.Name + " ";
-                        SelectRow(_rows[i], panel, respectLocks: true);
+                        SelectRow(r, panel, respectLocks: true);
                     }
                 }
             }
@@ -2893,10 +4368,10 @@
         // Weapons and pets sit outside the armor-set scoring above (their Set is the hero class,
         // or "Any" for pets), so they get their own pass - and only for a custom target that asks
         // for it. A builder target has no use for either; a DPS target wants both.
-        if (_activeCustomTarget?.EquipBestWeapons == true) EquipBestOfType("Weapon", panel, heroLevel, lockedItems);
-        if (_activeCustomTarget?.EquipBestPets == true) EquipBestOfType("Pet", panel, heroLevel, lockedItems);
+        if (panelTarget?.EquipBestWeapons == true) EquipBestOfType("Weapon", panel, heroLevel, lockedItems);
+        if (panelTarget?.EquipBestPets == true) EquipBestOfType("Pet", panel, heroLevel, lockedItems);
 
-        EnforceCharacterMinimums(panel, heroLevel, lockedItems, bestSet);
+        EnforceCharacterMinimums(panel, heroLevel, lockedItems, bestSet, panelTarget);
 
         // Emptied slots count too - "Equip Best took your shield off" is worth seeing.
         var after = panel.EquippedItems.ToDictionary(kv => kv.Key, kv => kv.Value.Idx);
@@ -2926,9 +4401,9 @@
     // closes the most of the remaining deficit per point of rating surrendered, until the floors
     // are met or nothing helps. Greedy rather than exhaustive; with one or two floors on stats no
     // build weights (Hero Speed, Cast Rate) it lands on the same answer as a full search would.
-    private void EnforceCharacterMinimums(CharacterPanel panel, int heroLevel, HashSet<int> lockedItems, string bestSet)
+    private void EnforceCharacterMinimums(CharacterPanel panel, int heroLevel, HashSet<int> lockedItems, string bestSet,
+                                          Ratings.CustomTarget? target)
     {
-        var target = _activeCustomTarget;
         if (target is null) return;
 
         var mins = target.CharacterMinimums;
@@ -2957,7 +4432,7 @@
         int shortfall = Shortfall(totals);
         if (shortfall == 0) return;
 
-        int Score(ItemViewRow r) => r.Rating + (_ui.SidesAreImportant ? r.Sides / 2 : 0);
+        int Score(ItemViewRow r) => ScoreFor(r);
 
         // Only slots Equip Best filled in the first place may be disturbed. A weapon or pet the
         // user placed by hand stays put unless they opted that type into Equip Best.
@@ -3081,7 +4556,7 @@
                 if (!Ratings.IsQualityAllowedForLevel(r.Quality, heroLevel)) continue;
                 if (type == "Weapon" && !IsWeaponSetValid(r.Set, panel)) continue;
 
-                int score = r.Rating + (_ui.SidesAreImportant ? r.Sides / 2 : 0);
+                int score = ScoreFor(r);
                 if (score > bestScore) { bestScore = score; best = r; }
             }
 
@@ -3092,14 +4567,25 @@
         // Nothing visible to pick from: leave what the hero already wears rather than stripping it.
         if (picks.Count == 0) return;
 
-        // Clear before equipping: on a two-slot hero SelectRow would otherwise push both picks
-        // into the extra slot and leave whatever was already in the primary one untouched.
+        // Only disturb what is actually changing. A hero with two slots of one type - EV and
+        // Jester weapons, Summoner pets - used to have both cleared and then refilled in score
+        // order, so two pieces that were both staying could come back in each other's slots.
+        // That reported a change on two slots while altering nothing, since either slot
+        // contributes the same stats. Keeping the incumbents in place makes that swap
+        // impossible. Type-agnostic: EquipBestOfType runs for both Weapon and Pet.
+        var keeping = picks.Select(p => p.Idx).ToHashSet();
+
         foreach (var equipped in panel.EquippedItems.Values.ToList())
-            if (equipped.Type == type && !panel.IsSlotLocked(equipped.CurrentEquippedSlot))
+            if (equipped.Type == type
+                && !panel.IsSlotLocked(equipped.CurrentEquippedSlot)
+                && !keeping.Contains(equipped.Idx))
                 DeselectRow(equipped, panel);
 
+        // Anything already on this hero is in place; only newcomers need a slot resolved, and
+        // they land in whatever the incumbents left free.
         foreach (var pick in picks)
-            SelectRow(pick, panel, respectLocks: true);
+            if (pick.CurrentEquippedPanel != panel)
+                SelectRow(pick, panel, respectLocks: true);
     }
 
     private void UpdateEquipmentRatingAndType()
@@ -3636,6 +5122,71 @@
         catch (Exception ex)
         {
             Console.WriteLine("Save UI state failed: " + ex);
+        }
+    }
+
+    // ===== DDGO data bundle (portable import/export) =====
+    // localStorage and IndexedDB are per-origin, so the dev server and the published
+    // site share nothing. A bundle carries the "ddgo.*" settings plus the cached
+    // save file between them. All the real work is in wwwroot/ddgoData.js.
+
+    private string _dataBundleStatus = "";
+    private bool _dataBundleError = false;
+
+    private sealed class DataBundleResult
+    {
+        public bool Ok { get; set; }
+        public string Message { get; set; } = "";
+        public bool Reload { get; set; }
+    }
+
+    private async Task ExportDataBundle()
+    {
+        try
+        {
+            // Flush the debounced save first, otherwise settings changed in the last
+            // half second would not be in the exported bundle.
+            _saveCts?.Cancel();
+            var json = JsonSerializer.Serialize(_ui with { Version = UiState.CurrentUIOptionsVersion });
+            await JS.InvokeVoidAsync("appState.set", UiStateKey, json);
+
+            _dataBundleStatus = await JS.InvokeAsync<string>("ddgoData.exportBundle");
+            _dataBundleError = false;
+        }
+        catch (Exception ex)
+        {
+            _dataBundleStatus = "Export failed: " + ex.Message;
+            _dataBundleError = true;
+        }
+        StateHasChanged();
+    }
+
+    private async Task ImportDataBundle()
+    {
+        try
+        {
+            // Cancel any queued UI-state write. The import replaces every "ddgo.*"
+            // key, and a debounced save landing afterwards would put the pre-import
+            // state straight back over it.
+            _saveCts?.Cancel();
+
+            var result = await JS.InvokeAsync<DataBundleResult>("ddgoData.importBundle");
+            _dataBundleStatus = result.Message;
+            _dataBundleError = !result.Ok;
+            StateHasChanged();
+
+            if (result.Reload)
+            {
+                // Reloading is how the imported state is applied: OnInitializedAsync
+                // rebuilds everything from localStorage and the cached save bytes.
+                await JS.InvokeVoidAsync("ddgoData.reload");
+            }
+        }
+        catch (Exception ex)
+        {
+            _dataBundleStatus = "Import failed: " + ex.Message;
+            _dataBundleError = true;
+            StateHasChanged();
         }
     }
 

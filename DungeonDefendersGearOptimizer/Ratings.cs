@@ -657,9 +657,20 @@ namespace DDUP
 		// other panels show, so snapshot and restore around the call.
 		public static (int rating, int sides) EvalPreserving(
 			ItemViewRow vr, RatingModeInfo? preset, CustomTarget? custom, bool dpsMode)
+			=> EvalPreserving(vr, preset, custom, dpsMode, out _);
+
+		// Same contract, but also hands back the simulated post-upgrade stats the evaluator
+		// produced before they were rolled back. Callers that want to know what an item looks
+		// like once its levels are spent need this: reading vr.UpgradedStats afterwards would
+		// only ever show the grid's own simulation.
+		public static (int rating, int sides) EvalPreserving(
+			ItemViewRow vr, RatingModeInfo? preset, CustomTarget? custom, bool dpsMode, out int[] upgradedStats)
 		{
 			if (preset is null && custom is null)
+			{
+				upgradedStats = (int[])vr.UpgradedStats.Clone();
 				return (vr.Rating, vr.Sides);
+			}
 
 			var savedStats = (int[])vr.UpgradedStats.Clone();
 			var savedResists = (int[])vr.UpgradedResists.Clone();
@@ -677,6 +688,7 @@ namespace DDUP
 			}
 			finally
 			{
+				upgradedStats = (int[])vr.UpgradedStats.Clone();
 				Array.Copy(savedStats, vr.UpgradedStats, savedStats.Length);
 				Array.Copy(savedResists, vr.UpgradedResists, savedResists.Length);
 				vr.BrokenResists = savedBroken;

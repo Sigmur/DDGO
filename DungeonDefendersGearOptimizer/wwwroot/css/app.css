@@ -723,6 +723,38 @@ html[data-theme="dark"] .dz2-btn-export {
     border-color: rgba(255,255,255,0.55);
 }
 
+/* Auto Equip All report. Scoped .razor.css rules carry a [b-xxxxxxxx] attribute, so these
+   need the html element + attribute selector to outrank them. */
+html[data-theme="dark"] .aer-levels,
+html[data-theme="dark"] .aer-parity {
+    color: #7cb2ff;
+}
+
+html[data-theme="dark"] .aer-breakeven {
+    color: #ff9d4d;
+}
+
+html[data-theme="dark"] .aer-row--open,
+html[data-theme="dark"] .aer-detail-row td {
+    background: rgba(255,255,255,0.06);
+}
+
+html[data-theme="dark"] .aer-warn {
+    color: #f5b642;
+}
+
+html[data-theme="dark"] .aer-up {
+    color: #4ade80;
+}
+
+html[data-theme="dark"] .aer-worse {
+    background: rgba(220, 80, 80, 0.18);
+}
+
+html[data-theme="dark"] .aer-filter {
+    background: rgba(232, 165, 42, 0.16);
+}
+
 html[data-theme="dark"] .dz2-help-caret {
     color: var(--text-tertiary);
 }

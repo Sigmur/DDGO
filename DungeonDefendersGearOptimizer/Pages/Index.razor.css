@@ -606,7 +606,7 @@ th.dps-type-cell .th-center {
 
 .top-pane {
     display: grid;
-    grid-template-columns: 1fr 550px; /* title left, load panel right */
+    grid-template-columns: 1fr 550px auto; /* title left, load panel, data box right */
     gap: 12px;
     align-items: center; /* vertically centre the title against the load card */
 }
@@ -670,6 +670,22 @@ th.dps-type-cell .th-center {
     .top-pane {
         grid-template-columns: 1fr;
     }
+}
+
+/* ===== DDGO data bundle box (import/export) =====
+   The look comes entirely from .dz2-card-loaded / .dz2-filename / .dz2-actions so
+   it stays identical to the save-file card. Only sizing is set here. */
+.ddgo-data-box {
+    box-sizing: border-box;
+    /* Inherits .top-pane's align-items: center. Not stretched: the neighbouring
+       grid item is the outer .dropzone wrapper (its own padding + margins), so
+       stretching would make this box taller than the card it should match. */
+}
+
+/* Status can hold a long filename; wrap it rather than stretch the auto column. */
+.ddgo-data-box .ddgo-data-status {
+    max-width: 320px;
+    overflow-wrap: anywhere;
 }
 
 .info-pane {
@@ -2472,4 +2488,483 @@ table.grid.compact-table td.cell-name
 .metric-subline {
     font-size: 1rem;
     margin-top: 2px;
+}
+
+/* ===== Auto Equip All report ===== */
+.auto-equip-btn {
+    margin-left: 8px;
+}
+
+.aer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(0,0,0,0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.aer-dialog {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.45);
+    width: min(1100px, 100%);
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.aer-head {
+    padding: 16px 20px 10px 20px;
+}
+
+.aer-title {
+    font-size: 1.3rem;
+    font-weight: 650;
+}
+
+.aer-sub {
+    font-size: 13px;
+    opacity: 0.75;
+    margin-top: 4px;
+}
+
+/* The candidate pool is whatever the grid filter is showing, so this is an input to the
+   run and not decoration - it stays visually loud on purpose. */
+.aer-filter {
+    margin: 0 20px 12px 20px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-default);
+    background: rgba(232, 165, 42, 0.12);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.aer-pool {
+    opacity: 0.7;
+    margin-left: 6px;
+}
+
+.aer-table-wrap {
+    overflow: auto;
+    padding: 0 20px;
+    flex: 1 1 auto;
+}
+
+.aer-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.aer-table th,
+.aer-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-default);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.aer-table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--bg-surface);
+    font-weight: 650;
+    z-index: 1;
+}
+
+.aer-table tfoot td {
+    font-weight: 650;
+    border-top: 2px solid var(--border-default);
+    border-bottom: none;
+}
+
+.aer-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.aer-mode {
+    opacity: 0.8;
+}
+
+.aer-up {
+    color: #1a8f4a;
+    font-weight: 650;
+}
+
+.aer-down {
+    color: var(--error-color);
+    font-weight: 650;
+}
+
+/* A hero the run made worse is the case you most need to catch, so the whole row is tinted. */
+.aer-worse {
+    background: rgba(200, 60, 60, 0.10);
+}
+
+.aer-skipped {
+    opacity: 0.55;
+    font-style: italic;
+}
+
+.aer-empty {
+    text-align: center;
+    padding: 18px;
+    opacity: 0.7;
+}
+
+/* Focus and stat-gain chips: an icon carries the meaning, the number sits beside it. */
+.aer-focus,
+.aer-gains {
+    white-space: normal;
+    max-width: 260px;
+}
+
+.aer-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin: 1px 3px 1px 0;
+    padding: 1px 5px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: rgba(127,127,127,0.10);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.aer-chip img {
+    width: 15px;
+    height: 15px;
+    object-fit: contain;
+    display: block;
+}
+
+/* Blue means "upgrade levels" everywhere in this report - both the cost column and the
+   levels-to-parity badge - so the unit is never confused with a stat value. */
+.aer-levels {
+    color: #1a5fb4;
+    font-weight: 650;
+}
+
+/* Levels-to-parity badge riding along inside a negative stat chip. Blue overrides the chip's
+   red so the level count is not read as more stat loss. */
+.aer-parity {
+    margin-left: 3px;
+    padding-left: 3px;
+    border-left: 1px solid var(--border-default);
+    font-size: 10px;
+    color: #1a5fb4;
+    font-weight: 650;
+}
+
+/* Inline spinner for the Auto Equip All buttons. Reuses the restore card's keyframes; a
+   transform animation keeps turning on the compositor even while the WASM thread is busy
+   running the pass, which is exactly when the feedback is wanted. */
+.aer-spin {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 6px;
+    vertical-align: -1px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    opacity: 0.85;
+    animation: dz2-restore-spin 0.7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aer-spin {
+        animation: none;
+        border-top-color: currentColor;
+        opacity: 0.5;
+    }
+}
+
+/* ===== Expanded row detail ===== */
+.aer-row {
+    cursor: pointer;
+}
+
+.aer-row--open {
+    background: rgba(127,127,127,0.10);
+}
+
+.aer-caret {
+    display: inline-block;
+    width: 12px;
+    opacity: 0.6;
+    font-size: 10px;
+}
+
+.aer-detail-row td {
+    padding: 0;
+    background: rgba(127,127,127,0.07);
+}
+
+.aer-detail {
+    display: flex;
+    gap: 24px;
+    padding: 10px 14px 14px 26px;
+    flex-wrap: wrap;
+}
+
+.aer-detail-col {
+    min-width: 260px;
+    flex: 1 1 320px;
+}
+
+.aer-detail-title {
+    font-weight: 700;
+    font-size: 12px;
+    margin-bottom: 6px;
+}
+
+.aer-detail-hint {
+    display: block;
+    font-weight: 400;
+    font-size: 11px;
+    opacity: 0.65;
+}
+
+.aer-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* Item tile: the character sheet's frame + composited atlas icon, at report scale. */
+.aer-tile {
+    position: relative;
+    display: block;
+    width: 46px;
+    height: 46px;
+}
+
+.aer-tile .frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.aer-tile .overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+    filter: brightness(1.3) contrast(1.1) saturate(1.4);
+}
+
+.aer-tilebox {
+    position: relative;
+    display: inline-block;
+}
+
+.aer-tilecap {
+    font-size: 10px;
+    text-align: center;
+    opacity: 0.8;
+    max-width: 62px;
+    overflow-wrap: anywhere;
+}
+
+/* Refuse / keep buttons ride the top-right corner of their tile. */
+.aer-deny,
+.aer-pin {
+    position: absolute;
+    right: -6px;
+    top: -6px;
+    width: 20px;
+    height: 20px;
+    padding: 1px;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(0,0,0,0.35);
+    border-radius: 50%;
+    background: rgba(250,250,250,0.92);
+    cursor: pointer;
+    font-size: 10px;
+    line-height: 1;
+    opacity: 0.5;
+    transition: opacity 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.aer-deny img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.aer-tilebox:hover .aer-deny,
+.aer-tilebox:hover .aer-pin {
+    opacity: 0.95;
+}
+
+.aer-deny:hover,
+.aer-pin:hover {
+    opacity: 1;
+    transform: scale(1.15);
+    box-shadow: 0 0 0 2px rgba(232, 165, 42, 0.85);
+}
+
+/* Active constraints stay lit without hovering - they change what the next run does. */
+.aer-deny--on {
+    opacity: 1;
+    background: rgba(200, 60, 60, 0.95);
+    border-color: rgba(90, 20, 20, 0.7);
+}
+
+.aer-pin--on {
+    opacity: 1;
+    background: rgba(232, 165, 42, 0.95);
+    border-color: rgba(120, 80, 0, 0.6);
+}
+
+.aer-change {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border-default);
+}
+
+.aer-change:last-child {
+    border-bottom: none;
+}
+
+.aer-change-slot {
+    min-width: 62px;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.aer-change-arrow {
+    opacity: 0.6;
+}
+
+.aer-empty-slot {
+    font-size: 11px;
+    font-style: italic;
+    opacity: 0.55;
+    width: 46px;
+    text-align: center;
+}
+
+.aer-tilebox--sm .aer-tile {
+    width: 40px;
+    height: 40px;
+}
+
+.aer-constraints {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.aer-btn-sm {
+    padding: 3px 10px;
+    font-size: 12px;
+}
+
+/* Break-even levels: orange, because they buy nothing - they only undo the loss. */
+.aer-breakeven {
+    color: #c2570a;
+    font-weight: 650;
+    margin-right: 3px;
+}
+
+/* Two separate verdicts, deliberately different marks: amber = fixable by spending past the
+   expected level, red = not fixable at all. */
+.aer-warn {
+    margin-left: 5px;
+    font-size: 12px;
+    color: #b06d00;
+    cursor: help;
+}
+
+.aer-warn--hard {
+    color: var(--error-color);
+}
+
+.aer-none {
+    opacity: 0.55;
+    font-size: 12px;
+    font-style: italic;
+}
+
+/* Rating is kept for run-to-run comparison but must not compete with the stat gains. */
+.aer-dim {
+    opacity: 0.6;
+    font-size: 12px;
+}
+
+.aer-lock {
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 2px 8px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.aer-lock--on {
+    background: rgba(232, 165, 42, 0.85);
+    border-color: rgba(120, 80, 0, 0.6);
+}
+
+.aer-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border-default);
+}
+
+.aer-spacer {
+    flex: 1 1 auto;
+}
+
+.aer-btn {
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border-default);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.aer-btn-ghost {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.aer-btn-primary {
+    background: #2f6fd0;
+    border-color: #24589f;
+    color: #fff;
+}
+
+.aer-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
 }

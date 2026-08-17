@@ -66,6 +66,14 @@ namespace DDUP
 		public int WeaponAdditionalDamageAmount = 0;
 		public int WeaponAltDamageBonus = 0;
 
+		// Parsed from the save file but previously never carried onto the view row, so nothing
+		// in the UI could show them. Byte-encoded stats are already un-biased by -127 at the
+		// assignment site, matching the other weapon bonuses.
+		public int WeaponKnockbackBonus = 0;
+		public int WeaponBlockingBonus = 0;
+		public int WeaponClipAmmoBonus = 0;
+		public int WeaponAdditionalDamageTypeIndex = 0;
+
 
 		public int UpgradedWeaponDamageBonus = 0;
 		public int UpgradedWeaponShotsPerSecondBonus = 0;

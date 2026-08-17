@@ -57,6 +57,16 @@
         });
     }
 
+    async function idbDelete(key) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, "readwrite");
+            tx.objectStore(STORE).delete(key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
     // ===== File System Access helpers =====
     function supportsFileSystemAccessFromDrop(e) {
         const items = e.dataTransfer && e.dataTransfer.items;
@@ -316,5 +326,16 @@
         tryLoadCachedDunBytes,
         tryLoadLastHandleAndRead,
         tryLoadCachedFilename,
+
+        // Exposed so ddgoData.js can move the cached save file in and out of a
+        // portable bundle without duplicating the DB name / key constants.
+        idbGet,
+        idbSet,
+        idbDelete,
+        IDB_KEYS: {
+            dunBytes: LAST_DUN_BYTES_KEY,
+            filename: LAST_FILENAME_KEY,
+            handle: LAST_HANDLE_KEY,
+        },
     };
 })();
