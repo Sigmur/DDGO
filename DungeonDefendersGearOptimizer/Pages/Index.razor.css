@@ -606,9 +606,9 @@ th.dps-type-cell .th-center {
 
 .top-pane {
     display: grid;
-    grid-template-columns: 1fr 550px; /* left capped, right fixed */
+    grid-template-columns: 1fr 550px; /* title left, load panel right */
     gap: 12px;
-    align-items: start;
+    align-items: center; /* vertically centre the title against the load card */
 }
 
 .left-pane {
@@ -720,8 +720,16 @@ th.dps-type-cell .th-center {
     margin-bottom: 4px;
 }
 
-.hidden-row {
-    display: none;
+/* Stand-ins for the rows outside the rendered window. They only need to occupy the
+   right amount of vertical space, so strip everything that makes a row look like one. */
+.v-spacer,
+.v-spacer td {
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: none;
+    line-height: 0;
+    font-size: 0;
 }
 
 .build {
@@ -1958,8 +1966,18 @@ live-btn {
     right: 0;
     pointer-events: none;
     will-change: transform, height;
-    background: linear-gradient( to bottom, rgba(255, 215, 0, 0.55) 0%, rgba(255, 200, 0, 0.25) 45%, rgba(255, 180, 0, 0.0) 100% );
     z-index: 1;
+}
+
+/* Gold: equipped on the hero you have selected. */
+.row-highlight-active {
+    background: linear-gradient( to bottom, rgba(255, 215, 0, 0.55) 0%, rgba(255, 200, 0, 0.25) 45%, rgba(255, 180, 0, 0.0) 100% );
+}
+
+/* Cool slate, and weaker: equipped on some other open hero. Different hue rather than just a
+   lower opacity, so the two are told apart at a glance instead of by brightness. */
+.row-highlight-other {
+    background: linear-gradient( to bottom, rgba(110, 170, 255, 0.34) 0%, rgba(110, 170, 255, 0.15) 45%, rgba(110, 170, 255, 0.0) 100% );
 }
 
 .overlay-layer {
@@ -2323,4 +2341,135 @@ table.grid.compact-table td.cell-name
     .grid-wrap {
         --gridAutoZoom: 0.76;
     }
+}
+/* ---- Startup restore feedback ---- */
+/* Shown in place of the drop zone while a previously loaded .dun file is re-read. */
+.dz2-card-restoring {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 220px;
+}
+
+.dz2-restore-spinner {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 3px solid var(--border-default);
+    border-top-color: var(--text-secondary);
+    animation: dz2-restore-spin 0.9s linear infinite;
+}
+
+@keyframes dz2-restore-spin {
+    to { transform: rotate(360deg); }
+}
+
+.dz2-restore-title {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.dz2-restore-status {
+    font-size: 0.9em;
+    color: var(--text-tertiary);
+    min-height: 1.2em;
+}
+
+/* Respect reduced-motion: keep the indicator, drop the rotation. */
+@media (prefers-reduced-motion: reduce) {
+    .dz2-restore-spinner {
+        animation: none;
+        border-top-color: var(--border-default);
+        opacity: 0.6;
+    }
+}
+
+
+/* ---- Page footer: credits + quick links ---- */
+/* Was a tall right-hand aside that pushed the grid down; now a wide, thin strip at the
+   bottom of the page so vertical space goes to the item grid instead. */
+.site-footer {
+    margin-top: 18px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border-default);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 18px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.footer-credits {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+}
+
+.footer-sep {
+    opacity: 0.45;
+}
+
+/* Reset the vertical bullet list into a single inline row. */
+.link-list.footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+}
+
+.link-list.footer-links li {
+    margin: 0;
+}
+
+@media (max-width: 1100px) {
+    .site-footer {
+        justify-content: flex-start;
+    }
+}
+
+/* Measured to work out the zoom that fits N hero panels across; must stay full width and
+   unzoomed itself. */
+.character-row-wrap {
+    width: 100%;
+}
+
+.panel-priority {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.panel-priority input {
+    width: 44px;
+    font: inherit;
+    font-size: 12px;
+    padding: 1px 4px;
+    border-radius: 5px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+/* Text-valued metric: hero names are far longer than the numbers these cards normally show. */
+.metric-number-text {
+    font-size: 1.35rem;
+    line-height: 1.2;
+    word-break: break-word;
+}
+
+.metric-subline {
+    font-size: 1rem;
+    margin-top: 2px;
 }

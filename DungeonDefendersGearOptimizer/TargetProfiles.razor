@@ -1,0 +1,545 @@
+﻿@using DDUP
+
+<div class="tp-container">
+    <div class="tp-header" @onclick="() => _expanded = !_expanded">
+        <span class="tp-caret">@(_expanded ? "▾" : "▸")</span>
+        <h2 class="tp-title">Custom Targets</h2>
+        <span class="tp-subtitle">Per-stat weights and hard requirements, selectable per hero</span>
+        @if (_dirty)
+        {
+            <span class="tp-dirty">unsaved changes</span>
+        }
+        <span class="tp-count">@Targets.Count defined</span>
+    </div>
+
+    @if (_expanded)
+    {
+        <div class="tp-body">
+            <div class="tp-toolbar">
+                @foreach (var t in Targets)
+                {
+                    <button type="button"
+                            class="tp-chip @(ReferenceEquals(t, _selected) ? "tp-chip-active" : "")"
+                            @onclick="() => _selected = t">@t.Name</button>
+                }
+
+                <span class="tp-spacer"></span>
+
+                <select class="tp-seed" value="@_seedFrom" @onchange="OnSeedChanged">
+                    <option value="">New from preset…</option>
+                    @foreach (var m in Ratings.RatingModes)
+                    {
+                        <option value="@m.Name">@m.Name</option>
+                    }
+                </select>
+
+                <button type="button" class="tp-btn" @onclick="AddBlank">+ Blank</button>
+            </div>
+
+            @if (_selected is null)
+            {
+                <div class="tp-empty">
+                    Create a target to score the item list against your own stat weights.
+                    Seeding from a preset is the quickest start — it converts that preset's
+                    priority order into weights you can then tune.
+                </div>
+            }
+            else
+            {
+                <div class="tp-editor">
+                    <div class="tp-row-top">
+                        <label class="tp-field">
+                            <span>Name</span>
+                            <input type="text" value="@_selected.Name" @onchange="OnRename" />
+                        </label>
+
+                        <label class="tp-field">
+                            <span>Icon</span>
+                            <button type="button" class="tp-icon-btn @(_pickingIcon ? "tp-icon-btn-open" : "")"
+                                    @onclick="() => _pickingIcon = !_pickingIcon"
+                                    data-tooltip="Choose an icon for this target">
+                                @if (string.IsNullOrWhiteSpace(_selected.Icon))
+                                {
+                                    <span class="tp-icon-none">none</span>
+                                }
+                                else
+                                {
+                                    <img class="tp-icon" src="@_selected.Icon" alt="icon" />
+                                }
+                            </button>
+                        </label>
+
+                        <label class="tp-field">
+                            <span>Expected upgrade level</span>
+                            <input type="number" min="0" max="999" value="@_selected.ExpectedLevel"
+                                   @onchange="OnExpectedLevelChanged"
+                                   data-tooltip="Score as if gear is only upgraded this far. 0 = the item's own max level." />
+                        </label>
+
+                        <div class="tp-field">
+                            <span>Equip Best also picks</span>
+                            <div class="tp-checks">
+                                <label data-tooltip="Let Equip Best choose the weapon for heroes on this target. Weapons are rated on their stat block only - damage is not scored - so filter the grid down to the weapons you actually want first.">
+                                    <input type="checkbox" checked="@_selected.EquipBestWeapons"
+                                           @onchange="OnEquipBestWeaponsChanged" />
+                                    <span>Weapon</span>
+                                </label>
+                                <label data-tooltip="Let Equip Best choose the pet for heroes on this target. Pets are rated on their stat block only - damage is not scored - so filter the grid down to the pets you actually want first.">
+                                    <input type="checkbox" checked="@_selected.EquipBestPets"
+                                           @onchange="OnEquipBestPetsChanged" />
+                                    <span>Pet</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <span class="tp-spacer"></span>
+                        <button type="button" class="tp-btn tp-btn-danger" @onclick="DeleteSelected">Delete</button>
+                    </div>
+
+                    @if (_pickingIcon)
+                    {
+                        <div class="tp-picker">
+                            @foreach (var group in IconCatalogue)
+                            {
+                                <div class="tp-picker-group">
+                                    <div class="tp-picker-title">@group.Key</div>
+                                    <div class="tp-picker-grid">
+                                        <button type="button" class="tp-picker-cell" @onclick="() => PickIcon(string.Empty)"
+                                                data-tooltip="No icon">
+                                            <span class="tp-icon-none">—</span>
+                                        </button>
+                                        @foreach (var path in group.Value)
+                                        {
+                                            <button type="button"
+                                                    class="tp-picker-cell @(_selected.Icon == path ? "tp-picker-cell-active" : "")"
+                                                    @onclick="() => PickIcon(path)"
+                                                    data-tooltip="@IconLabel(path)">
+                                                <img src="@path" alt="@IconLabel(path)" />
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="tp-columns">
+                        <div class="tp-col">
+                            <div class="tp-col-title">Hero Stats</div>
+                            @ColumnLegend
+                            @foreach (var s in HeroStats) { @StatRow(s) }
+                        </div>
+
+                        <div class="tp-col">
+                            <div class="tp-col-title">Tower Stats</div>
+                            @ColumnLegend
+                            @foreach (var s in TowerStats) { @StatRow(s) }
+                        </div>
+
+                        <div class="tp-col">
+                            <div class="tp-col-title">Abilities &amp; Defence</div>
+                            @ColumnLegend
+                            @foreach (var s in AbilityStats) { @StatRow(s) }
+
+                            <div class="tp-stat-row tp-resist-row">
+                                <img class="tp-icon" src="png/all_resistances.png" alt="Res" />
+                                <span class="tp-stat-name">Resist</span>
+                                <input type="number" min="0" max="40" class="tp-num tp-num-wide"
+                                       value="@_selected.MinResist"
+                                       @onchange="OnMinResistChanged"
+                                       data-tooltip="All four resists must reach this after upgrades. 0 = none." />
+                            </div>
+                            <div class="tp-resist-note">min, all four</div>
+                        </div>
+                    </div>
+
+                    <div class="tp-actions">
+                        <button type="button" class="tp-btn tp-btn-primary" disabled="@(!_dirty)" @onclick="Apply">
+                            Apply &amp; rescore
+                        </button>
+                        <button type="button" class="tp-btn" disabled="@(!_dirty)" @onclick="Revert">Revert</button>
+                        <span class="tp-note">
+                            Scores as <code>sum(weight × upgraded stat)</code>. Items that cannot meet a
+                            <em>min / item</em> score 0 and are skipped by Equip Best. A
+                            <em>min / char</em> is a floor on the finished hero instead — Equip Best
+                            builds the best-rated set, then swaps the cheapest pieces until it is met.
+                        </span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public List<Ratings.CustomTarget> Targets { get; set; } = new();
+
+    // Raised on Apply so the page persists and rescores. Deliberately not raised per edit:
+    // rescoring every row on each keystroke made the whole page stutter.
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    // Raised on Revert so the page can rebuild Targets from the last saved state.
+    [Parameter] public EventCallback OnRevert { get; set; }
+
+    private bool _expanded = false;
+    private bool _dirty = false;
+    private Ratings.CustomTarget? _selected;
+    private string _seedFrom = "";
+
+    private static readonly DDStat[] HeroStats =
+    {
+        DDStat.HeroHealth, DDStat.HeroDamage, DDStat.HeroSpeed, DDStat.HeroCastRate
+    };
+
+    private static readonly DDStat[] TowerStats =
+    {
+        DDStat.TowerHealth, DDStat.TowerDamage, DDStat.TowerRange, DDStat.TowerRate
+    };
+
+    private static readonly DDStat[] AbilityStats =
+    {
+        DDStat.HeroAbility1, DDStat.HeroAbility2
+    };
+
+    // Same artwork the item grid header uses, so the two read as one set.
+    private static string IconFor(DDStat s) => s switch
+    {
+        DDStat.HeroHealth => "png/Hero Health.png",
+        DDStat.HeroDamage => "png/Hero Damage.png",
+        DDStat.HeroSpeed => "png/Move Speed.png",
+        DDStat.HeroCastRate => "png/Cast Rate.png",
+        DDStat.HeroAbility1 => "png/AB1/Monk AB1.png",
+        DDStat.HeroAbility2 => "png/AB2/Hero Boost Monk AB2.png",
+        DDStat.TowerHealth => "png/Tower Health.png",
+        DDStat.TowerDamage => "png/Tower Damage.png",
+        DDStat.TowerRange => "png/Tower Range.png",
+        DDStat.TowerRate => "png/Tower Rate.png",
+        _ => "png/empty.png"
+    };
+
+    // Column header for the two numeric inputs, repeated per column so the boxes are never
+    // ambiguous no matter which column you are looking at.
+    private RenderFragment ColumnLegend => __builder =>
+    {
+        <div class="tp-stat-row tp-legend">
+            <span></span>
+            <span></span>
+            <span>Weight</span>
+            <span>Min / item</span>
+            <span>Min / char</span>
+        </div>
+    };
+
+    private RenderFragment StatRow(DDStat s) => __builder =>
+    {
+        int i = (int)s;
+        <div class="tp-stat-row">
+            <img class="tp-icon" src="@IconFor(s)" alt="@Ratings.StatAbbreviation(s)" />
+            <span class="tp-stat-name">@Ratings.StatAbbreviation(s)</span>
+            <input type="number" step="0.25" min="0" class="tp-num"
+                   value="@_selected!.Weights[i]"
+                   @onchange="@(e => OnWeightChanged(i, e))"
+                   data-tooltip="What one point of this stat is worth. 0 ignores it." />
+            <input type="number" step="1" min="0" class="tp-num"
+                   value="@_selected!.Minimums[i]"
+                   @onchange="@(e => OnMinimumChanged(i, e))"
+                   data-tooltip="Per item: this one piece must reach this after upgrades, or it fails and scores 0. 0 = none." />
+            <input type="number" step="1" min="0" class="tp-num"
+                   value="@_selected!.CharacterMinimums[i]"
+                   @onchange="@(e => OnCharacterMinimumChanged(i, e))"
+                   data-tooltip="Per character: the finished hero must end up with at least this much, hero points and set bonus included. Equip Best swaps pieces to reach it, giving up as little rating as it can. 0 = none." />
+        </div>
+    };
+
+    protected override void OnParametersSet()
+    {
+        // Keep the selection valid if the list was replaced (e.g. by Revert).
+        if (_selected is not null && !Targets.Contains(_selected))
+        {
+            _selected = null;
+            _dirty = false;
+        }
+
+        if (_selected is null && Targets.Count > 0)
+            _selected = Targets[0];
+    }
+
+    private string UniqueName(string basis)
+    {
+        string name = basis;
+        int n = 2;
+        while (Targets.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+            name = $"{basis} {n++}";
+        return name;
+    }
+
+    private void AddBlank()
+    {
+        var t = new Ratings.CustomTarget { Name = UniqueName("New target") };
+        Targets.Add(t);
+        _selected = t;
+        _dirty = true;
+    }
+
+    private void OnSeedChanged(ChangeEventArgs e)
+    {
+        string preset = e.Value?.ToString() ?? "";
+        _seedFrom = "";
+        if (string.IsNullOrWhiteSpace(preset)) return;
+
+        var info = Ratings.RatingModes.FirstOrDefault(m => m.Name == preset);
+        if (info is null) return;
+
+        var t = Ratings.FromPreset(info, UniqueName(preset));
+        Targets.Add(t);
+        _selected = t;
+        _dirty = true;
+    }
+
+    private void OnRename(ChangeEventArgs e)
+    {
+        if (_selected is null) return;
+        string name = (e.Value?.ToString() ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(name)) return;
+
+        _selected.Name = name;
+        _dirty = true;
+    }
+
+    private void DeleteSelected()
+    {
+        if (_selected is null) return;
+        Targets.Remove(_selected);
+        _selected = Targets.FirstOrDefault();
+        _dirty = true;
+    }
+
+    private bool _pickingIcon = false;
+
+    private void PickIcon(string path)
+    {
+        if (_selected is null) return;
+        _selected.Icon = path;
+        _pickingIcon = false;
+        _dirty = true;
+    }
+
+    // Filename without extension, used as the hover label in the picker.
+    private static readonly string[] IconExtensions = { ".webp", ".png" };
+
+    // In-game build-wheel art is named after the wheel, not the tower.
+    private static readonly string[] WheelSuffixes = { "_Wheel_Icon", "_WheelIcon", "_Wheel" };
+
+    private static string IconLabel(string path)
+    {
+        int slash = path.LastIndexOf('/');
+        string file = slash >= 0 ? path.Substring(slash + 1) : path;
+
+        // Some of the tower art is double-extensioned ("Deluxe_Present.PNG.webp"), so strip
+        // repeatedly rather than once.
+        foreach (var ext in IconExtensions)
+            while (file.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+                file = file.Substring(0, file.Length - ext.Length);
+
+        foreach (var suffix in WheelSuffixes)
+        {
+            if (file.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                file = file.Substring(0, file.Length - suffix.Length);
+                break;
+            }
+        }
+
+        return file.Replace('_', ' ');
+    }
+
+    private static readonly string[] AbilityClasses =
+    {
+        "Adept", "Apprentice", "Barbarian", "Guardian", "Gunwitch", "Hermit", "Huntress",
+        "Initiate", "Jester", "Ranger", "Series EV", "Squire", "Summoner", "Warden"
+    };
+
+    // Class heads come from the template data so they stay in step with the game data;
+    // the stat and ability lists are literal because the app cannot enumerate wwwroot.
+    private static Dictionary<string, List<string>> IconCatalogue => new()
+    {
+        ["Classes"] = HeroTemplateData.Map.Values
+                        .Select(t => t.ClassIcon)
+                        .Where(i => !string.IsNullOrWhiteSpace(i))
+                        .Distinct()
+                        .OrderBy(i => i, StringComparer.OrdinalIgnoreCase)
+                        .ToList(),
+
+        ["Stats"] = new()
+        {
+            "png/Tower Health.png", "png/Tower Damage.png", "png/Tower Range.png", "png/Tower Rate.png",
+            "png/Hero Health.png", "png/Hero Damage.png", "png/Move Speed.png", "png/Cast Rate.png",
+            "png/all_resistances.png", "png/Generic Resistance.png", "png/Fire Resistance.png",
+            "png/Poison Resistance.png", "png/Lightning Resistance.png"
+        },
+
+        ["Towers — Apprentice"] = new()
+        {
+            "png/towers/apprentice/Deadly_Striker_Tower.webp",
+            "png/towers/apprentice/Fireball_Tower.webp",
+            "png/towers/apprentice/Lightning_Tower.webp",
+            "png/towers/apprentice/Magic_Blockade.webp",
+            "png/towers/apprentice/Magic_Missile_Tower.webp"
+        },
+
+        ["Towers — Squire"] = new()
+        {
+            "png/towers/squire/Bouncer_Blockade.webp",
+            "png/towers/squire/Bowling_Ball_Turret.webp",
+            "png/towers/squire/Harpoon_Turret.webp",
+            "png/towers/squire/MortarTower_Wheel_Icon.webp",
+            "png/towers/squire/Slice_N_Dice_Blockade.webp",
+            "png/towers/squire/Spike_Blockade.webp"
+        },
+
+        ["Towers — Huntress"] = new()
+        {
+            "png/towers/huntress/Darkness_Trap.webp",
+            "png/towers/huntress/Ethereal_Spike_Trap.webp",
+            "png/towers/huntress/Gas_Trap.webp",
+            "png/towers/huntress/Inferno_Trap.webp",
+            "png/towers/huntress/OilTrap_Wheel_Icon.webp",
+            "png/towers/huntress/Proximity_Mine_Trap.webp"
+        },
+
+        ["Towers — Monk"] = new()
+        {
+            "png/towers/monk/Electric_Aura.webp",
+            "png/towers/monk/Enrage_Aura.webp",
+            "png/towers/monk/Ensnare_Aura.webp",
+            "png/towers/monk/Healing_Aura.webp",
+            "png/towers/monk/Strength_Drain_Aura.webp"
+        },
+
+        ["Towers — Series EV"] = new()
+        {
+            "png/towers/ev/Physical_Beam.webp",
+            "png/towers/ev/Proton_Beam.webp",
+            "png/towers/ev/Reflection_Beam.webp",
+            "png/towers/ev/SAM_Unit_Wheel.webp",
+            "png/towers/ev/Shock_Beam.webp",
+            "png/towers/ev/Tower_Buff_Beam.webp"
+        },
+
+        ["Towers — Summoner"] = new()
+        {
+            "png/towers/summoner/Archerminionicon.webp",
+            "png/towers/summoner/AttackTarget_Wheel.webp",
+            "png/towers/summoner/CommandFollowTarget_Wheel.webp",
+            "png/towers/summoner/CommandFollow_Wheel.webp",
+            "png/towers/summoner/CommandHoldDefensive_Wheel.webp",
+            "png/towers/summoner/CommandHoldOffensive_Wheel.webp",
+            "png/towers/summoner/CommandMoveDefensive_Wheel.webp",
+            "png/towers/summoner/CommandMoveOffensive_Wheel.webp",
+            "png/towers/summoner/DeSelectUnits_Wheel.webp",
+            "png/towers/summoner/Mageminionicon.webp",
+            "png/towers/summoner/Ogreminionicon.webp",
+            "png/towers/summoner/Orcminionicon.webp",
+            "png/towers/summoner/PetBoost_Wheel.webp",
+            "png/towers/summoner/SelectAllUnits_Wheel.webp",
+            "png/towers/summoner/Spider_Queen_Minion.webp",
+            "png/towers/summoner/Spiderminionicon.webp",
+            "png/towers/summoner/SummonKobold_Wheel.webp",
+            "png/towers/summoner/Warriorminionicon.webp"
+        },
+
+        ["Towers — Jester"] = new()
+        {
+            "png/towers/jester/Boxing_Tower_WheelIcon.webp",
+            "png/towers/jester/Deluxe_Present.PNG.webp",
+            "png/towers/jester/Extravagant_Present.PNG.webp",
+            "png/towers/jester/MagicHandsTower_WheelIcon.webp",
+            "png/towers/jester/Small_Present.PNG.webp"
+        },
+
+        ["Towers — Hermit"] = new()
+        {
+            "png/towers/hermit/ForestGolem_Wheel.webp",
+            "png/towers/hermit/MushroomSporeTower_Wheel.webp",
+            "png/towers/hermit/NaturePylon_Wheel.webp",
+            "png/towers/hermit/Seed_Bomb_Tower.webp",
+            "png/towers/hermit/WebWall_Wheel.webp"
+        },
+
+        ["Abilities"] = AbilityClasses.Select(c => $"png/AB1/{c} AB1.png")
+                            .Concat(new[] { "png/AB1/Countess AB1.png", "png/AB1/Monk AB1.png" })
+                            .Concat(AbilityClasses.Select(c => $"png/AB2/{c} AB2.png"))
+                            .Concat(new[] { "png/AB2/Joust Countess AB2.png", "png/AB2/Hero Boost Monk AB2.png" })
+                            .ToList()
+    };
+
+    private void OnExpectedLevelChanged(ChangeEventArgs e)
+    {
+        if (_selected is null) return;
+        _selected.ExpectedLevel = Math.Max(0, ParseInt(e.Value, 0));
+        _dirty = true;
+    }
+
+    private void OnMinResistChanged(ChangeEventArgs e)
+    {
+        if (_selected is null) return;
+        _selected.MinResist = ParseInt(e.Value, 0);
+        _dirty = true;
+    }
+
+    private void OnWeightChanged(int statIndex, ChangeEventArgs e)
+    {
+        if (_selected is null) return;
+        _selected.Weights[statIndex] = Math.Max(0, ParseDouble(e.Value, 0));
+        _dirty = true;
+    }
+
+    private void OnMinimumChanged(int statIndex, ChangeEventArgs e)
+    {
+        if (_selected is null) return;
+        _selected.Minimums[statIndex] = Math.Max(0, ParseInt(e.Value, 0));
+        _dirty = true;
+    }
+
+    private void OnEquipBestWeaponsChanged(ChangeEventArgs e)
+    {
+        if (_selected is null) return;
+        _selected.EquipBestWeapons = e.Value is bool b && b;
+        _dirty = true;
+    }
+
+    private void OnEquipBestPetsChanged(ChangeEventArgs e)
+    {
+        if (_selected is null) return;
+        _selected.EquipBestPets = e.Value is bool b && b;
+        _dirty = true;
+    }
+
+    private void OnCharacterMinimumChanged(int statIndex, ChangeEventArgs e)
+    {
+        if (_selected is null) return;
+        _selected.CharacterMinimums[statIndex] = Math.Max(0, ParseInt(e.Value, 0));
+        _dirty = true;
+    }
+
+    private async Task Apply()
+    {
+        _dirty = false;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task Revert()
+    {
+        _dirty = false;
+        _selected = null;
+        await OnRevert.InvokeAsync();
+    }
+
+    private static int ParseInt(object? v, int fallback) =>
+        int.TryParse(v?.ToString(), System.Globalization.NumberStyles.Integer,
+                     System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : fallback;
+
+    private static double ParseDouble(object? v, double fallback) =>
+        double.TryParse(v?.ToString(), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : fallback;
+}

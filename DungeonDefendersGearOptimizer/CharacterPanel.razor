@@ -25,22 +25,22 @@
     <div class="stat" style="left:412px; top:455px;"><img class="icon" src='@GetResistIcon(1)' />@GetShownResist(1)</div>
 
 
-    <div class="equip equip--small" style="left:755px; top:185px;"  @onmouseenter='() => OnHoverStart("Bracers")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Bracers"))</div>
-    <div class="equip equip--small" style="left:555px; top:100px;"  @onmouseenter='() => OnHoverStart("Brooch")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Brooch"))</div>
-    <div class="equip equip--small" style="left:755px; top:100px;" @onmouseenter='() => OnHoverStart("Mask")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Mask"))</div>
-    <div class="equip equip--big" style="left:656px; top:125px;"    @onmouseenter='() => OnHoverStart("Helmet")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Helmet"))</div>
-    <div class="equip equip--big" style="left:666px; top:275px;"    @onmouseenter='() => OnHoverStart("Torso")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Torso"))</div>
-    <div class="equip equip--big" style="left:766px; top:300px;"    @onmouseenter='() => OnHoverStart("Gauntlet")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Gauntlet"))</div>
-    <div class="equip equip--big" style="left:566px; top:225px;"    @onmouseenter='() => OnHoverStart("Weapon")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Weapon"))</div>
-    <div class="equip equip--big" style="left:640px; top:440px;"    @onmouseenter='() => OnHoverStart("Boots")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Boots"))</div>
-    <div class="equip equip--big" style="left:766px; top:420px;"    @onmouseenter='() => OnHoverStart("Extra")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Extra"))</div>
-    <div class="equip equip--big" style="left:540px; top:360px;"    @onmouseenter='() => OnHoverStart("Pet")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Pet"))</div>
+    <div class="equip equip--small @ChangedClass("Bracers") @LockedClass("Bracers")" style="left:755px; top:185px;"  @onmouseenter='() => OnHoverStart("Bracers")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Bracers"))@LockToggle("Bracers")</div>
+    <div class="equip equip--small @ChangedClass("Brooch") @LockedClass("Brooch")" style="left:555px; top:100px;"  @onmouseenter='() => OnHoverStart("Brooch")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Brooch"))@LockToggle("Brooch")</div>
+    <div class="equip equip--small @ChangedClass("Mask") @LockedClass("Mask")" style="left:755px; top:100px;" @onmouseenter='() => OnHoverStart("Mask")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Mask"))@LockToggle("Mask")</div>
+    <div class="equip equip--big @ChangedClass("Helmet") @LockedClass("Helmet")" style="left:656px; top:125px;"    @onmouseenter='() => OnHoverStart("Helmet")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Helmet"))@LockToggle("Helmet")</div>
+    <div class="equip equip--big @ChangedClass("Torso") @LockedClass("Torso")" style="left:666px; top:275px;"    @onmouseenter='() => OnHoverStart("Torso")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Torso"))@LockToggle("Torso")</div>
+    <div class="equip equip--big @ChangedClass("Gauntlet") @LockedClass("Gauntlet")" style="left:766px; top:300px;"    @onmouseenter='() => OnHoverStart("Gauntlet")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Gauntlet"))@LockToggle("Gauntlet")</div>
+    <div class="equip equip--big @ChangedClass("Weapon") @LockedClass("Weapon")" style="left:566px; top:225px;"    @onmouseenter='() => OnHoverStart("Weapon")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Weapon"))@LockToggle("Weapon")</div>
+    <div class="equip equip--big @ChangedClass("Boots") @LockedClass("Boots")" style="left:640px; top:440px;"    @onmouseenter='() => OnHoverStart("Boots")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Boots"))@LockToggle("Boots")</div>
+    <div class="equip equip--big @ChangedClass("Extra") @LockedClass("Extra")" style="left:766px; top:420px;"    @onmouseenter='() => OnHoverStart("Extra")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Extra"))@LockToggle("Extra")</div>
+    <div class="equip equip--big @ChangedClass("Pet") @LockedClass("Pet")" style="left:540px; top:360px;"    @onmouseenter='() => OnHoverStart("Pet")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Pet"))@LockToggle("Pet")</div>
 
     <img class="selected-hero-icon"
          src="@SelectedHeroIconUrl"
          alt="Selected hero" />
     <div class="hero-actions">
-        <button type="button" class="btn" @onclick ="SelectFromDunClicked" data-tooltip="Wear in-game equipment">Equip from File</button>
+        <button type="button" class="btn" @onclick ="SelectFromDunClicked" data-tooltip="Wear in-game equipment">Reload</button>
         <button type="button" class="btn" @onclick ="SelectBestClicked" data-tooltip="Wear best armor set and accessories, chosen from filtered item list">Equip Best</button>
         <button type="button" class="btn" @onclick="ClearClicked" data-tooltip="Remove all equipment">Clear</button>
     </div>
@@ -57,15 +57,17 @@
 
     <div style="position: absolute; left:310px; top:60px; " data-tooltip="Click to choose archetype for Ratings">
 
-        <RadioSelect Items="@(Ratings.RatingModes.Select(row => $"{row.Name} ({row.Name}) [{GetStatPriority(row)}]").ToList())"
+        <RadioSelect Items="@RatingModeItems"
                      Value="@SelectedRatingMode"
-                     ValueChanged="OnRatingModeChanged"
+                     ValueChanged="OnRatingModePicked"
                      Columns="3"
                      Placeholder="Rating Mode"
-                     IconByClass="@(Ratings.RatingModes.ToDictionary(row => row.Name, row => row.Icon))"
+                     IconByClass="@RatingModeIcons"
                      DefaultIconUrl="png/empty.png" 
                      MenuWidth = "clamp(360px, 50vw, 400px)"/>
     </div>
+    <div class="equipped-total" style="position: absolute; left: 500px; top: 50px; "
+         data-tooltip="Combined rating of everything equipped on this panel, scored with this panel's archetype">Total @EquippedTotalRating</div>
     <div class="character-level" style="position: absolute; left: 150px; top: 75px; ">@CharacterString</div>
     <div class="item-level" style="position: absolute; left: 325px; top: 500px; ">@ItemLevelString</div>
     <div class="item-location" style="position: absolute; left: 100px; top: 500px; ">@ItemLocationString</div>
@@ -95,9 +97,72 @@
     [Parameter] public EventCallback<ItemViewRow?> OnChangedHero { get; set; }
     [Parameter] public Func<ItemViewRow, string>? GetLocationFunc { get; set; }
 
+    // Custom target labels supplied by the page, appended after the built-in presets.
+    [Parameter] public List<string> CustomModes { get; set; } = new();
+
+    // Icon per custom target, keyed by target name.
+    [Parameter] public Dictionary<string, string> CustomModeIcons { get; set; } = new();
+
+    // Needed to score this panel's equipped items against its OWN rating mode.
+    [Parameter] public List<Ratings.CustomTarget> CustomTargets { get; set; } = new();
+    [Parameter] public bool DpsMode { get; set; }
+
+    // Rating per equipped row, computed for this panel's mode. Keyed by row Idx.
+    private Dictionary<int, int> _ownRatings = new();
+
+    public int EquippedTotalRating { get; private set; }
+
+    private void RecomputeEquippedRatings()
+    {
+        _ownRatings.Clear();
+
+        var (preset, custom) = Ratings.ResolveMode(SelectedRatingMode, CustomTargets);
+        if (preset is not null || custom is not null)
+        {
+            foreach (var kv in EquippedItems)
+            {
+                var (rating, _) = Ratings.EvalPreserving(kv.Value, preset, custom, DpsMode);
+                _ownRatings[kv.Value.Idx] = rating;
+            }
+        }
+
+        // Computed after the loop, and via RatingFor, so an unresolved mode still totals the
+        // grid's own ratings rather than showing zero.
+        EquippedTotalRating = EquippedItems.Values.Sum(RatingFor);
+    }
+
+    private int RatingFor(ItemViewRow r) =>
+        _ownRatings.TryGetValue(r.Idx, out var v) ? v : r.Rating;
+
+    private Dictionary<string, string> RatingModeIcons
+    {
+        get
+        {
+            var d = Ratings.RatingModes.ToDictionary(row => row.Name, row => row.Icon);
+            foreach (var kv in CustomModeIcons)
+                d[kv.Key] = kv.Value;
+            return d;
+        }
+    }
+
+    private List<string> RatingModeItems
+    {
+        get
+        {
+            var items = Ratings.RatingModes
+                               .Select(row => $"{row.Name} ({row.Name}) [{GetStatPriority(row)}]")
+                               .ToList();
+            items.AddRange(CustomModes);
+            return items;
+        }
+    }
+
     public int[] ShownStat = new int[11];
     public int[] ShownResist = new int[4];
-    private bool ShowUpgraded = true;
+    // Whether equipped-item stats are shown as they would be at full upgrade, or as they are
+    // right now. Defaults to current values: the panel is mostly used to identify gear sitting
+    // in the stash, where the upgraded numbers do not match what the game shows.
+    private bool ShowUpgraded = false;
     private bool CensorUltPlusPlus = false;   
     private bool bHasArmorSetBonus = false;
 
@@ -106,6 +171,17 @@
         CensorUltPlusPlus = bCensorUltPlusPlus;
         UpdateCharacterTotalStats();
     }
+
+    public void SetShowUpgraded(bool showUpgraded)
+    {
+        if (ShowUpgraded == showUpgraded) return;
+
+        ShowUpgraded = showUpgraded;
+        UpdateCharacterTotalStats();
+        StateHasChanged();
+    }
+
+    public bool GetShowUpgraded() => ShowUpgraded;
 
 
     private const string DefaultHeroName = "Test Jester";
@@ -218,8 +294,29 @@
     @<span class='stat-val resist @(hover?"hover":"") @(bIsNegative ? "negative-stat" : "")'>@statText</span>
     ;
 
+    // Nesting depth of the current bulk equip, if any. Loading a save unequips and
+    // re-equips ten pieces per panel, and every one of those used to recompute and
+    // re-render all nine panels. StateHasChanged outside an active render batch renders
+    // synchronously, so that was ~1600 full render passes for one file load.
+    private int _bulkDepth;
+
+    public void BeginBulkEquip() => _bulkDepth++;
+
+    public void EndBulkEquip()
+    {
+        if (_bulkDepth == 0) return;
+        if (--_bulkDepth == 0)
+            UpdateCharacterTotalStats();
+    }
+
     public void UpdateCharacterTotalStats()
     {
+        // Every intermediate state during a bulk equip is overwritten by the next change,
+        // so skip both the recompute and the render; EndBulkEquip does the one that counts.
+        if (_bulkDepth > 0) return;
+
+        RecomputeEquippedRatings();
+
         int armorPieces = 0;
         string armorSet = "";
         foreach (var v in EquippedItems)
@@ -298,9 +395,22 @@
     }
 
 
-    public void Reload(List<DDHeroInfo> heroes, HashSet<string?>? excludedHeroChoices)
+    // Restored rating mode, kept sticky for as long as this hero stays selected. Reload can
+    // fire more than once for a single load; a consume-once flag let the second pass fall
+    // through to SetRatingModeFromEquipment and clobber the restored mode with the inferred
+    // archetype. Cleared when the user picks a mode by hand, or when the hero changes.
+    private string? _restoredRatingMode;
+    private string? _restoredRatingModeHero;
+
+    public void Reload(List<DDHeroInfo> heroes, HashSet<string?>? excludedHeroChoices,
+                       string? desiredHero = null, string? desiredRatingMode = null)
     {
         heroes ??= new();
+        if (!string.IsNullOrWhiteSpace(desiredRatingMode))
+        {
+            _restoredRatingMode = desiredRatingMode;
+            _restoredRatingModeHero = desiredHero;
+        }
         HeroInfoByIndex.Clear();
         var choices = new List<string>(heroes.Count + 15);
         var icons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -336,8 +446,13 @@
         HeroIcons = icons;
         
      
+        // Restoring a saved panel: take the hero it was showing before the reload.
+        if (!string.IsNullOrWhiteSpace(desiredHero) && HeroChoices.Contains(desiredHero))
+        {
+            OnHeroChanged((desiredHero, HeroChoices.IndexOf(desiredHero)));
+        }
         // Default selection
-        if (string.IsNullOrWhiteSpace(SelectedHero) || !HeroChoices.Contains(SelectedHero))
+        else if (string.IsNullOrWhiteSpace(SelectedHero) || !HeroChoices.Contains(SelectedHero))
         {
             var idx = HeroChoices.FindIndex(h => excludedHeroChoices is null || !excludedHeroChoices.Contains(h));
             if (idx >= 0)
@@ -345,13 +460,22 @@
             else if (HeroChoices.Count > 0)
                 OnHeroChanged((HeroChoices[0], 0)); // fallback if everything is excluded
         }
+        else
+        {
+            // Same hero name still present after loading a new file. HeroInfoByIndex was just
+            // rebuilt, so SelectedHeroInfo still points at the DDHeroInfo from the previous file
+            // and EquippedItems still holds ItemViewRows from the discarded row list. Re-select
+            // so level, stats and gear all come from the file we just loaded.
+            OnHeroChanged((SelectedHero, HeroChoices.IndexOf(SelectedHero)));
+        }
 
         // If the current selection no longer exists, clear it.
         if (SelectedHero is not null && !HeroChoices.Contains(SelectedHero))
-            SelectedHero = null;           
+            SelectedHero = null;
 
-        StateHasChanged();       
-
+        // Suspended means a bulk reload is running and EndBulkEquip will render once.
+        if (_bulkDepth == 0)
+            StateHasChanged();
     }
 
     private void SetRatingModeFromEquipment()
@@ -381,9 +505,19 @@
     }
 
 
+    // Only for explicit user picks from the dropdown: drops the restored mode so the user's
+    // choice is not reapplied over on the next Reload.
+    private Task OnRatingModePicked((string?, int) args)
+    {
+        _restoredRatingMode = null;
+        _restoredRatingModeHero = null;
+        return OnRatingModeChanged(args);
+    }
+
     private Task OnRatingModeChanged((string?, int) args)
     {
         SelectedRatingMode = args.Item1;
+        RecomputeEquippedRatings();
         _ = InvokeAsync(async () =>
         {
             if (OnChangedRatingMode.HasDelegate)
@@ -408,7 +542,14 @@
         {
             if (OnEquipFromFile.HasDelegate)
                 await OnEquipFromFile.InvokeAsync(SelectedHero);
-            SetRatingModeFromEquipment();
+
+            // Deliberately not cleared here: a repeated Reload for the same hero must reapply
+            // the restored mode rather than fall through to inference.
+            if (!string.IsNullOrWhiteSpace(_restoredRatingMode) && _restoredRatingModeHero == SelectedHero)
+                await OnRatingModeChanged((_restoredRatingMode, 0));
+            else
+                SetRatingModeFromEquipment();
+
             if (OnChangedHero.HasDelegate)
                 await OnChangedHero.InvokeAsync();
         });
@@ -448,10 +589,11 @@
             await OnEquipClear.InvokeAsync(SelectedHero);
     }
         
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        await JS.InvokeVoidAsync("atlasIcons.renderAllCached");
-    }
+    // No OnAfterRenderAsync icon sweep here. It used to call atlasIcons.renderAllCached on
+    // *every* render, and that scans img.atlas-icon across the whole document - the grid
+    // included. With nine panels reloading at startup it was the single largest cost of
+    // loading a save. startAutoRender's MutationObserver already catches new icon elements
+    // and changed data-l* attributes, which is exactly what this was doing by hand.
 
     // the main index.razor pokes and changes this - encapsulate at some point
         
@@ -482,8 +624,8 @@
             data-l2x="@r.IconX1" data-l2y="@r.IconY1" data-l2t="@r.Color1"
             data-l3x="@r.IconX2" data-l3y="@r.IconY2" data-l3t="@r.Color2" />
     <div class="tag @tierTag">    
-        <div class="tag-rating">@r.Rating</div>
         <div class="tag-name">@name</div>
+        <div class="tag-rating">@RatingFor(r)</div>
     </div>
     </div>
     ;
@@ -501,18 +643,92 @@
     }
 
     //<img class='overlay" @GetEquipmentProps("Torso") alt="">
-    public async Task ChangeEquipment(string slot, ItemViewRow? r)
+    // Slots the last Equip Best actually altered, so the sheet shows what moved rather than
+    // leaving you to diff ten icons by eye. Any later hand edit to a slot drops its own mark
+    // (see ChangeEquipment), so what stays lit is always attributable to the last run.
+    private HashSet<string> _changedSlots = new(StringComparer.Ordinal);
+
+    public void MarkChangedSlots(IEnumerable<string> slots)
     {
+        _changedSlots = new HashSet<string>(slots, StringComparer.Ordinal);
+        StateHasChanged();
+    }
+
+    public void ClearChangedSlots()
+    {
+        if (_changedSlots.Count == 0) return;
+        _changedSlots.Clear();
+        StateHasChanged();
+    }
+
+    private string ChangedClass(string slot) => _changedSlots.Contains(slot) ? "equip--changed" : "";
+
+    // Per-slot locks. A locked slot is one the user has pinned by hand: Equip Best and the
+    // minimum-repair pass both leave it exactly as it is, whether it holds an item or is
+    // deliberately empty. Keyed by the same slot names as EquippedItems.
+    private HashSet<string> _lockedSlots = new(StringComparer.Ordinal);
+
+    [Parameter] public EventCallback OnSlotLockChanged { get; set; }
+
+    public bool IsSlotLocked(string slot) => _lockedSlots.Contains(slot);
+
+    public IEnumerable<string> GetLockedSlots() => _lockedSlots;
+
+    public void SetLockedSlots(IEnumerable<string>? slots)
+    {
+        _lockedSlots = slots is null
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : new HashSet<string>(slots, StringComparer.Ordinal);
+        StateHasChanged();
+    }
+
+    private async Task ToggleSlotLock(string slot)
+    {
+        if (!_lockedSlots.Remove(slot))
+            _lockedSlots.Add(slot);
+
+        StateHasChanged();
+
+        if (OnSlotLockChanged.HasDelegate)
+            await OnSlotLockChanged.InvokeAsync();
+    }
+
+    private string LockedClass(string slot) => _lockedSlots.Contains(slot) ? "equip--locked" : "";
+
+    // Sits above the item art so it stays clickable on a filled slot, and renders on empty
+    // slots too - locking an empty slot is how you tell Equip Best to leave it empty.
+    private RenderFragment LockToggle(string slot) =>
+    @<button type="button"
+             class="equip-lock @(IsSlotLocked(slot) ? "equip-lock--on" : "")"
+             @onclick="() => ToggleSlotLock(slot)"
+             @onclick:stopPropagation="true"
+             @oncontextmenu:preventDefault="true"
+             @oncontextmenu:stopPropagation="true"
+             data-tooltip="@(IsSlotLocked(slot)
+                 ? "Locked: Equip Best will leave this slot alone. Click to unlock."
+                 : "Click to lock this slot so Equip Best leaves it alone.")">
+        <img src="png/Lock-icon.png" alt="" />
+    </button>;
+
+    public void ChangeEquipment(string slot, ItemViewRow? r)
+    {
+        // Equip Best marks its slots after every ChangeEquipment call it makes, so this only
+        // ever clears a mark the user has just invalidated by hand.
+        _changedSlots.Remove(slot);
+
         if (r == null)
             EquippedItems.Remove(slot);
         else
             EquippedItems[slot] = r;
-        await JS.InvokeVoidAsync("atlasIcons.renderAllCached");
+
+        // The icon sweep that used to run here fired once per equipped piece - ten times per
+        // panel while a save loads. The MutationObserver picks the change up instead.
         UpdateCharacterTotalStats();
     }
 
     public void ClearAllEquipment()
     {
+        _changedSlots.Clear();
         EquippedItems.Clear();
         UpdateCharacterTotalStats();
     }

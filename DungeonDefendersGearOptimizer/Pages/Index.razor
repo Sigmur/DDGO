@@ -13,10 +13,23 @@
     <div class="left-pane">
         <h1>Dungeon Defenders Gear Optimizer</h1>
         <div class="build"><i>May 30, 2026 - Version 1.14</i></div>
-        <div id="@_dropZoneId" class="dropzone dz2 @( _isDragOver ? "over" : "" )">
+    </div>
+
+    @* ============== LOAD PANEL - now top right ============== *@
+    <div id="@_dropZoneId" class="dropzone dz2 @( _isDragOver ? "over" : "" )">
 
             @* ============== EMPTY FILE TILE, BEFORE WE'VE LOADED ============== *@            
-            @if (!_showContent)
+            @if (!_showContent && _restoring)
+            {
+                @* Restoring the previously loaded file: show progress instead of a drop zone
+                   that the user would have no reason to interact with. *@
+                <div class="dz2-card dz2-card-restoring">
+                    <div class="dz2-restore-spinner" aria-hidden="true"></div>
+                    <div class="dz2-restore-title">Restoring your last session…</div>
+                    <div class="dz2-restore-status" role="status" aria-live="polite">@_restoreStatus</div>
+                </div>
+            }
+            else if (!_showContent)
             {
                 <div class="dz2-card">
 
@@ -114,34 +127,9 @@
                     </div>
                 </div>
             }
-        </div>
     </div>
-
-    @* ============== CREDITS AND LINK PANE ============== *@     
-    <aside class="info-pane">
-        <div class="credits">
-            <div class="credits-top-row">
-                <div class="credits-by">Created by <i>Mage (&#64;entangledmage)</i></div>           
-            </div>
-            <div class="credits-thanks">Dark mode and multi-hero panels by <i>sardonicsloth</i></div>
-            <div class="credits-thanks">Based on item DB by <i>Tbolt</i>, using price estimates by <i>Shiro and Sesar</i></div>
-            <div class="credits-thanks">Special Thanks to <i>Cerium, Chiku, Favon, Renim, Scryllix, Shiro,</i></div>
-            <div class="credits-thanks"><span style="margin-left:110px;"></span><i>Sesar, SteveTrevor, Tbolt, Thales, and Theoran</i></div>
-        </div>
-
-        <h3 class="links-title">Quick Links</h3>
-        <ul class="link-list">
-            <li><a href="https://www.youtube.com/watch?v=IRD4NfQZ_L4&t=3s" rel="noopener">Theoran's guide on using this</a></li>
-            <li><a href="https://dungeondefenders.wiki.gg" rel="noopener">Dungeon Defender's Wiki</a></li>
-            <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2968079729" rel="noopener">Chiku’s Guide</a></li>
-            <li><a href="https://docs.google.com/spreadsheets/d/11v0h3LLUDYEkTxvkLVWUzYv8wXvjZ1cPTJJ-o1QqVDM/edit?gid=1598543540#gid=1598543540" rel="noopener">Best-in-Slot Doc</a></li>
-            <li><a href="https://www.dundefplanner.com" target="_blank" rel="noopener">DunDefPlanner for sharing layouts</a></li>
-            <li><a href="https://jazqa.github.io/dd-rates/" rel="noopener">Jazqa's Item Drop Rates</a></li>
-            <li><a href="https://docs.google.com/spreadsheets/d/1XzYuWB4I9RoNe8x-DD2M1koWs72tW8sTgyQ_n-d7l-E/edit?pli=1&gid=2059687993#gid=2059687993" rel="noopener">Event price sheet</a></li>                       
-        </ul>
-
-    </aside>
 </div>
+
 
 @if (@_showContent)
 {
@@ -198,6 +186,16 @@
                         <option value="6x4">6x4</option>
                     </select>
                 </label>
+                <label class="utility-select" data-tooltip="Scale the hero panels so this many fit across the window">
+                    <span>Panels per row</span>
+                    <select value="@_ui.PanelsPerRow" @onchange="OnPanelsPerRowChanged" font="inherit">
+                        <option value="0">Manual</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                    </select>
+                </label>
                 <label class="utility-toggle utility-zoom-row" data-tooltip="Zoom level of the hero panels">
                     <span>Character Zoom</span>
                     <div class="utility-zoom-wrap" style="--zoom-pos:@(((_ui.PanelZoom - 0.4) / 0.6).ToString("F3", System.Globalization.CultureInfo.InvariantCulture))">
@@ -227,26 +225,42 @@
                 
             </div>
 
+        <div class="character-row-wrap" @ref="_characterRowWrapRef">
         <div class="character-row" style="zoom:@(_ui.PanelZoom.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))">
             @for (int _si = 0; _si < _panelSlots.Count; _si++)
             {
                 var slot = _panelSlots[_si];
                 var slotIndex = _si;
-                <div class="panel-slot @(slotIndex == _activePanelIndex ? "panel-active" : "")" @key="slot.Id" @onclick="() => SetActivePanel(slotIndex)">
+                <div class="panel-slot @(slotIndex == _activePanelIndex ? "panel-active" : "")" @key="slot.Id" @onclick="() => SetActivePanel(slotIndex)" @ondblclick="() => ApplyPanelRatingModeToGrid(slotIndex)" data-tooltip="Double-click to rate the item list for this hero's focus">
                     <CharacterPanel @ref="slot.Panel"
                                     OnEquipFromFile="() => HandleEquipFromFile(slot)"
                                     OnEquipBest="() => HandleEquipBest(slot)"
                                     OnEquipClear="() => HandleEquipClear(slot)"
+                                    OnSlotLockChanged="() => HandleSlotLockChanged(slot)"
                                     OnClickEquipment="HandleEquipmentClick"
                                     OnRightClickEquipment="HandleEquipmentRightClick"
                                     OnChangedRatingMode="HandleChangedRatingMode"
                                     OnChangedHero="HandleChangedHero"
+                                    CustomModes="@CustomModeLabels()"
+                                    CustomModeIcons="@CustomModeIcons()"
+                                    CustomTargets="_targets"
+                                    DpsMode="@(_ui.DPSMode == "DPS")"
                                     GetLocationFunc="GetLocation" />
                     <div class="panel-controls">
                         <label class="panel-lock" @onclick:stopPropagation="true" data-tooltip="Lock: equipped items won't be reassigned by Equip Best on other panels">
                             <input type="checkbox" checked="@slot.IsLocked"
-                                   @onchange="@((e) => { slot.IsLocked = (bool)e.Value!; StateHasChanged(); })" />
+                                   @onchange="@((e) => { slot.IsLocked = (bool)e.Value!; SavePanelState(); StateHasChanged(); })" />
                             <span>Lock</span>
+                        </label>
+                        <label class="panel-priority" @onclick:stopPropagation="true" data-tooltip="Importance: order used when optimising every hero in sequence. Lower goes first and claims contested gear.">
+                            <span>#</span>
+                            <input type="number" min="1" max="99" value="@slot.Priority"
+                                   @onchange="@((e) => SetPanelPriority(slot, int.TryParse(e.Value?.ToString(), out var pv) ? pv : slot.Priority))" />
+                        </label>
+                        <label class="panel-lock" @onclick:stopPropagation="true" data-tooltip="Show stats as they would be at full upgrade, instead of the item's current values">
+                            <input type="checkbox" checked="@slot.ShowUpgraded"
+                                   @onchange="@((e) => SetPanelShowUpgraded(slot, (bool)e.Value!))" />
+                            <span>Upgraded</span>
                         </label>
                         @if (_panelSlots.Count > 1)
                         {
@@ -257,6 +271,48 @@
             }
             <button type="button" class="panel-add-btn" @onclick="AddCharacterPanel">+ Add Hero</button>
         </div>
+        </div>
+
+        <TargetProfiles Targets="_targets" OnChanged="HandleTargetsChanged" OnRevert="HandleTargetsRevert" />
+
+            <div class="stats-row">
+                <div class="metric-card" data-tooltip="The hero panel currently selected. The item list is scored with this archetype.">
+                    <span class="metric-label">Selected</span>
+                    <div class="metric-main">
+                        <span class="metric-number metric-number-text">@SelectedHeroDisplay</span>
+                    </div>
+                    <span class="metric-type metric-subline">@SelectedModeDisplay</span>
+                </div>
+
+                <div class="metric-card highlighted-card">
+                    <span class="metric-label">Equipped Armor Rating</span>
+                    <div class="metric-main">
+                        <span class="metric-number">@EquippedArmorRating</span>
+                        <span class="metric-type  highlighted-card-type">@EquippedArmorSet</span>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <span class="metric-label">Vanity Account Armor Total</span>
+                    <div class="metric-main">
+                        <span class="metric-number">@ArmorTotalValue</span>
+                        <span class="metric-type">CV</span>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <span class="metric-label">Vanity Account Event Total</span>
+                    <div class="metric-main">
+                        <span class="metric-number">@EventTotalValue</span>
+                        <span class="metric-type">CV</span>
+
+                        <button type="button" class="metric-mini-pill" @onclick="ShowEventCollection">
+                            @CollectedEventCount / @TotalEventCount
+                        </button>
+                    </div>
+
+                </div>
+            </div>
 
         <div class="filters-bar" style="@(_compactDisplay?"zoom:0.9;":"")">
             <div class="filters-row">
@@ -446,37 +502,6 @@
 
 
             <div class="summary">@_summary</div>
-            <div class="stats-row">
-                <div class="metric-card highlighted-card">
-                    <span class="metric-label">Equipped Armor Rating</span>
-                    <div class="metric-main">
-                        <span class="metric-number">@EquippedArmorRating</span>
-                        <span class="metric-type  highlighted-card-type">@EquippedArmorSet</span>
-                    </div>
-                </div>
-
-                <div class="metric-card">
-                    <span class="metric-label">Vanity Account Armor Total</span>
-                    <div class="metric-main">
-                        <span class="metric-number">@ArmorTotalValue</span>
-                        <span class="metric-type">CV</span>
-                    </div>
-                </div>
-
-                <div class="metric-card">
-                    <span class="metric-label">Vanity Account Event Total</span>
-                    <div class="metric-main">
-                        <span class="metric-number">@EventTotalValue</span>
-                        <span class="metric-type">CV</span>
-
-                        <button type="button" class="metric-mini-pill" @onclick="ShowEventCollection">
-                            @CollectedEventCount / @TotalEventCount
-                        </button>
-                    </div>
-
-                </div>
-            </div>
-
             @if (_showEventCollection)
             {
                 <div class="event-overlay-backdrop" @onclick="CloseEventCollection" role="presentation">
@@ -543,18 +568,24 @@
     }
     else
     {
-        <div class='grid-wrap @(_gridReady ? "" : "grid-hidden")' @ref="_scrollRef" style="--overlay-height:@($"{_overlayHeightPx}px")">
-            <div class="grid-zoom">
+        <div class='grid-wrap @(_gridReady ? "" : "grid-hidden")' @ref="_scrollRef" style="--overlay-height:@Px(_overlayHeightPx)">
+            <div class="grid-zoom" @ref="_zoomRef">
             <div class="overlay-layer" aria-hidden="true">
-                @foreach (var slot in _panelSlots)
+                @for (int _oi = 0; _oi < _panelSlots.Count; _oi++)
                 {
-                    if (slot.Panel is not null)
+                    var slot = _panelSlots[_oi];
+                    var activeHighlight = (_oi == _activePanelIndex) ? "row-highlight-active" : "row-highlight-other";
+
+                    if (slot.Panel is not null && slot.HasBeenActive)
                     {
                         @foreach (var e in slot.Panel.EquippedItems)
                         {
-                            <div class="row-highlight" @key=@($"{slot.Id}_{e.Key}")
-                                 style="transform: translateY(@($"{e.Value.CachedY}px")); height: @($"{e.Value.CachedHeight}px"); opacity: 1;">
-                            </div>
+                            @if (e.Value.CachedHeight > 0)
+                            {
+                                <div class="row-highlight @activeHighlight" @key=@($"{slot.Id}_{e.Key}")
+                                     style="transform: translateY(@Px(e.Value.CachedY)); height: @Px(e.Value.CachedHeight); opacity: 1;">
+                                </div>
+                            }
                         }
                     }
                 }
@@ -895,9 +926,14 @@
 
 
                 <tbody>
-                    @foreach (var r in _rows)
+                    @if (_padTopPx > 0)
                     {
-                        <tr @key="@r.Idx" data-key="@r.Idx" class="data-row @(r.IsHidden?"hidden-row":"")" @onclick="() => OnRowClicked(r)">
+                        <tr @key="@("v-spacer-top")" class="v-spacer" style="height:@Px(_padTopPx)"><td colspan="22"></td></tr>
+                    }
+                    @for (int _vi = _windowStart; _vi < _windowEnd; _vi++)
+                    {
+                        var r = _visibleRows[_vi];
+                        <tr @key="@r.Idx" data-key="@r.Idx" class="data-row" @onclick="() => OnRowClicked(r)">
                             <td class="cell-rating" data-tooltip=@(r.BrokenResists ? r.CachedUpgradesToMaxResistText : "")>
                                 <span class="rating-primary">@r.Rating</span>
                                 <span class="rating-sides">@r.Sides</span>
@@ -961,7 +997,11 @@
                             <td class="num cell-rate @CachedStatShadingStyles[(int)DDStat.TowerRate]">@r.CachedStatValues[(int)DDStat.TowerRate]</td>
                             <td class="resist @CachedStatShadingStyles[(int)DDStat.HeroResistance]" data-tooltip="@r.CachedResistanceTooltip">@r.CachedResistDisplayValue</td>
                 </tr>
-                }
+                    }
+                    @if (_padBottomPx > 0)
+                    {
+                        <tr @key="@("v-spacer-bottom")" class="v-spacer" style="height:@Px(_padBottomPx)"><td colspan="22"></td></tr>
+                    }
                 </tbody>
             </table>
         </div>
@@ -971,6 +1011,29 @@
 </div>
 </div>
 }
+
+@* ============== CREDITS AND LINKS - moved to page footer ============== *@
+<footer class="site-footer">
+    <div class="footer-credits">
+        <span class="credits-by">Created by <i>Mage (&#64;entangledmage)</i></span>
+        <span class="footer-sep">·</span>
+        <span>Dark mode and multi-hero panels by <i>sardonicsloth</i></span>
+        <span class="footer-sep">·</span>
+        <span>Based on item DB by <i>Tbolt</i>, price estimates by <i>Shiro and Sesar</i></span>
+        <span class="footer-sep">·</span>
+        <span>Thanks to <i>Cerium, Chiku, Favon, Renim, Scryllix, Shiro, Sesar, SteveTrevor, Tbolt, Thales, and Theoran</i></span>
+    </div>
+
+    <ul class="link-list footer-links">
+            <li><a href="https://www.youtube.com/watch?v=IRD4NfQZ_L4&t=3s" rel="noopener">Theoran's guide on using this</a></li>
+            <li><a href="https://dungeondefenders.wiki.gg" rel="noopener">Dungeon Defender's Wiki</a></li>
+            <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2968079729" rel="noopener">Chiku’s Guide</a></li>
+            <li><a href="https://docs.google.com/spreadsheets/d/11v0h3LLUDYEkTxvkLVWUzYv8wXvjZ1cPTJJ-o1QqVDM/edit?gid=1598543540#gid=1598543540" rel="noopener">Best-in-Slot Doc</a></li>
+            <li><a href="https://www.dundefplanner.com" target="_blank" rel="noopener">DunDefPlanner for sharing layouts</a></li>
+            <li><a href="https://jazqa.github.io/dd-rates/" rel="noopener">Jazqa's Item Drop Rates</a></li>
+        <li><a href="https://docs.google.com/spreadsheets/d/1XzYuWB4I9RoNe8x-DD2M1koWs72tW8sTgyQ_n-d7l-E/edit?pli=1&gid=2059687993#gid=2059687993" rel="noopener">Event price sheet</a></li>
+    </ul>
+</footer>
 
 @code {
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -993,6 +1056,19 @@
     private bool _sortDesc = true;
     private bool _showContent = false;
     private bool _canLoadLast = false;
+
+    // True from RestorePanelSlots until every restored panel has settled, to stop
+    // in-flight restore callbacks from persisting a half-built panel snapshot.
+    private bool _panelRestoreInProgress = false;
+    private int _panelsAwaitingRestore = 0;
+    // Set while the hero-reload block is running, so the nested OnAfterRenderAsync that
+    // Reload's StateHasChanged() triggers cannot run the same block concurrently.
+    private bool _heroReloadInFlight = false;
+
+    // Startup restore feedback: true only while re-reading a previously loaded file.
+    private bool _restoring = false;
+    private string _restoreStatus = "";
+    private string? _restoreFileName = null;
     private ElementReference _tableRef;
     private string? _loadedFileName;
     private DateTime? _lastLoadedAt;
@@ -1007,6 +1083,26 @@
         public int Id { get; init; }
         public CharacterPanel? Panel { get; set; }
         public bool IsLocked { get; set; }
+        public bool ShowUpgraded { get; set; }
+
+        // Per-slot locks for this panel. Mirrors CharacterPanel._lockedSlots; the panel is the
+        // live source once it exists, this is what carries the value across a restore.
+        public List<string> LockedSlots { get; set; } = new();
+
+        // Order for the planned "optimise every hero in sequence" pass: lower goes first, so
+        // the highest-importance hero claims contested gear before the rest.
+        public int Priority { get; set; }
+
+        // Restored from saved UI state; consumed by the first Reload once the panel's
+        // @ref exists, then cleared so later file loads keep the live selection.
+        public string? PendingHero { get; set; }
+        public string? PendingRatingMode { get; set; }
+
+        // Whether this panel's gear is worth drawing on the grid yet. Loading a file re-equips
+        // every open panel from the save, which used to paint the whole list blue before the
+        // user had touched any of those heroes. The overlay only earns its keep once you have
+        // actually worked with the panel, so it stays off until the panel is selected.
+        public bool HasBeenActive { get; set; }
     }
     private readonly List<CharacterPanelSlot> _panelSlots = new() { new CharacterPanelSlot { Id = 0 } };
     private int _nextPanelId = 1;
@@ -1020,9 +1116,74 @@
     private void AddCharacterPanel()
     {
         var id = _nextPanelId++;
-        _panelSlots.Add(new CharacterPanelSlot { Id = id });
+        int nextPriority = _panelSlots.Count == 0 ? 1 : _panelSlots.Max(s => s.Priority) + 1;
+        _panelSlots.Add(new CharacterPanelSlot { Id = id, Priority = nextPriority, HasBeenActive = true });
         _pendingReloadPanelId = id;
+        // No SavePanelState() here: Panel is still null, so the snapshot would record an
+        // empty hero/mode. The panel saves itself once Reload settles it (HandleChangedHero).
         StateHasChanged();
+    }
+
+    // Rebuild the panel list from saved UI state so a page reload comes back with the same
+    // heroes. Runs before first render, so the panels exist by the time hero data arrives.
+    private void RestorePanelSlots()
+    {
+        if (_ui.Panels.IsDefaultOrEmpty)
+            return;
+
+        // Panels settle asynchronously (Reload -> OnHeroChanged -> equip + rating mode).
+        // Suppress saving until they all have, otherwise a partially restored snapshot
+        // overwrites the good saved state - which then compounds on every reload.
+        _panelRestoreInProgress = true;
+
+        _panelSlots.Clear();
+        _nextPanelId = 0;
+
+        foreach (var p in _ui.Panels)
+        {
+            _panelSlots.Add(new CharacterPanelSlot
+            {
+                Id = _nextPanelId++,
+                IsLocked = p.Locked,
+                ShowUpgraded = p.ShowUpgraded,
+                Priority = p.Priority,
+                PendingHero = p.Hero,
+                PendingRatingMode = p.RatingMode,
+                LockedSlots = p.LockedSlots.IsDefaultOrEmpty ? new List<string>() : p.LockedSlots.ToList()
+            });
+        }
+
+        if (_panelSlots.Count == 0)
+            _panelSlots.Add(new CharacterPanelSlot { Id = _nextPanelId++ });
+
+        NormalisePriorities();
+        _panelsAwaitingRestore = _panelSlots.Count;
+        _activePanelIndex = 0;
+    }
+
+    // Snapshot the open panels into _ui and persist. Assigns _ui directly rather than going
+    // through SetUi: Panels drives no derived state, so there is nothing to recalculate.
+    private void SavePanelState()
+    {
+        if (_panelRestoreInProgress)
+            return;
+
+        _ui = _ui with
+        {
+            Panels = _panelSlots.Select(s => new PanelState
+            {
+                Hero = s.Panel?.SelectedHero ?? s.PendingHero ?? "",
+                RatingMode = s.Panel?.GetRatingMode() ?? s.PendingRatingMode ?? "",
+                Locked = s.IsLocked,
+                ShowUpgraded = s.Panel?.GetShowUpgraded() ?? s.ShowUpgraded,
+                Priority = s.Priority,
+                LockedSlots = (s.Panel is not null
+                    ? s.Panel.GetLockedSlots().ToImmutableArray()
+                    : s.LockedSlots.ToImmutableArray())
+            }).ToImmutableArray()
+        };
+
+        QueueSaveUiState();
     }
 
     private void RemoveCharacterPanel(int id)
@@ -1045,19 +1206,261 @@
             _activePanelIndex = _panelSlots.Count - 1;
 
         _ = UpdateCalculatedValues(false, true);
+        SavePanelState();
+        StateHasChanged();
+    }
+
+    // Live copies of _ui.Profiles. Kept as a separate list because CustomTarget uses plain
+    // arrays for fast indexed access in the scoring loop, while the persisted record uses
+    // ImmutableArray for safe serialisation.
+    private List<Ratings.CustomTarget> _targets = new();
+    private Ratings.CustomTarget? _activeCustomTarget = null;
+
+    const string CustomModePrefix = Ratings.CustomModePrefix;
+
+    public static string CustomModeLabel(Ratings.CustomTarget t) => $"{CustomModePrefix}{t.Name} ({t.Name}) [{t.Summary()}]";
+
+    // Cached, not recomputed per call: these are passed as CharacterPanel parameters, so
+    // they were rebuilt once per panel per page render - nine LINQ passes and eighteen
+    // allocations every time the page drew.
+    private List<string> _customModeLabels = new();
+    private Dictionary<string, string> _customModeIcons = new();
+
+    public List<string> CustomModeLabels() => _customModeLabels;
+
+    // Keyed by target name, matching the "(name)" segment of the label above.
+    public Dictionary<string, string> CustomModeIcons() => _customModeIcons;
+
+    private void RebuildCustomModeCaches()
+    {
+        _customModeLabels = _targets.Select(CustomModeLabel).ToList();
+        _customModeIcons = _targets.Where(t => !string.IsNullOrWhiteSpace(t.Icon))
+                                   .GroupBy(t => t.Name)
+                                   .ToDictionary(g => g.Key, g => g.First().Icon);
+    }
+
+    private Ratings.CustomTarget? ResolveCustomTarget(string? mode) =>
+        Ratings.ResolveMode(mode, _targets).custom;
+
+    private void RebuildTargetsFromUi()
+    {
+        _targets = _ui.Profiles.Select(p =>
+        {
+            var t = new Ratings.CustomTarget
+            {
+                Name = p.Name,
+                MinResist = p.MinResist,
+                ExpectedLevel = p.ExpectedLevel,
+                Icon = p.Icon,
+                EquipBestWeapons = p.EquipBestWeapons,
+                EquipBestPets = p.EquipBestPets
+            };
+            for (int i = 1; i < 11; i++)
+            {
+                t.Weights[i] = (!p.Weights.IsDefault && i < p.Weights.Length) ? p.Weights[i] : 0;
+                t.Minimums[i] = (!p.Minimums.IsDefault && i < p.Minimums.Length) ? p.Minimums[i] : 0;
+                t.CharacterMinimums[i] = (!p.CharacterMinimums.IsDefault && i < p.CharacterMinimums.Length) ? p.CharacterMinimums[i] : 0;
+            }
+            return t;
+        }).ToList();
+
+        RebuildCustomModeCaches();
+    }
+
+    private void SaveTargetsToUi()
+    {
+        _ui = _ui with
+        {
+            Profiles = _targets.Select(t => new CustomProfileState
+            {
+                Name = t.Name,
+                Weights = t.Weights.ToImmutableArray(),
+                Minimums = t.Minimums.ToImmutableArray(),
+                CharacterMinimums = t.CharacterMinimums.ToImmutableArray(),
+                MinResist = t.MinResist,
+                ExpectedLevel = t.ExpectedLevel,
+                Icon = t.Icon,
+                EquipBestWeapons = t.EquipBestWeapons,
+                EquipBestPets = t.EquipBestPets
+            }).ToImmutableArray()
+        };
+        QueueSaveUiState();
+    }
+
+    // Discard unsaved target edits by rebuilding the working list from what was last persisted.
+    private void HandleTargetsRevert()
+    {
+        RebuildTargetsFromUi();
+        StateHasChanged();
+    }
+
+    private async Task HandleTargetsChanged()
+    {
+        SaveTargetsToUi();
+
+        // If the mode currently driving the grid was a custom target that has just been renamed
+        // or deleted, its label no longer resolves - fall back to the first preset rather than
+        // leaving the grid scored against nothing.
+        if (_ui.RatingMode.StartsWith(CustomModePrefix) && ResolveCustomTarget(_ui.RatingMode) is null)
+        {
+            var fallback = Ratings.RatingModes[0];
+            _ui = _ui with { RatingMode = $"{fallback.Name} ({fallback.Name}) [ ]" };
+            _activeCustomTarget = null;
+        }
+
+        // Force SetDisplayedMode past its no-op guard: the mode string can be unchanged while
+        // the target it points at has been edited.
+        _currentSetMode = "";
+        SetDisplayedMode(_ui.RatingMode);
+
+        await UpdateCalculatedValues(true, true);
+        StateHasChanged();
+    }
+
+    // Panels saved before importance existed (or a freshly created first panel) have 0, which
+    // would make the sequence ambiguous. Give those their current left-to-right position.
+    private void NormalisePriorities()
+    {
+        for (int i = 0; i < _panelSlots.Count; i++)
+            if (_panelSlots[i].Priority <= 0)
+                _panelSlots[i].Priority = i + 1;
+    }
+
+    private void SetPanelPriority(CharacterPanelSlot slot, int priority)
+    {
+        slot.Priority = Math.Max(1, priority);
+        SavePanelState();
+        StateHasChanged();
+    }
+
+    private void SetPanelShowUpgraded(CharacterPanelSlot slot, bool showUpgraded)
+    {
+        slot.ShowUpgraded = showUpgraded;
+        slot.Panel?.SetShowUpgraded(showUpgraded);
+        SavePanelState();
+        StateHasChanged();
+    }
+
+    private ElementReference _characterRowWrapRef;
+
+    // .panel-slot width and .character-row gap, both fixed in CSS. The panel's contents are
+    // absolutely positioned at hardcoded offsets, so the slot cannot simply be made narrower -
+    // scaling the whole row with zoom is the only thing that keeps the artwork aligned.
+    const double PanelSlotWidth = 835;
+    const double PanelRowGap = 12;
+
+    private async Task OnPanelsPerRowChanged(ChangeEventArgs e)
+    {
+        int n = int.TryParse(e.Value?.ToString(), out var v) ? v : 0;
+        SetUi(u => u with { PanelsPerRow = n });
+        await ApplyPanelsPerRow();
+    }
+
+    private async Task ApplyPanelsPerRow()
+    {
+        int n = _ui.PanelsPerRow;
+        if (n <= 0) return; // manual: leave the slider alone
+
+        double available;
+        try
+        {
+            available = await JS.InvokeAsync<double>("panelFit.containerWidth", _characterRowWrapRef);
+        }
+        catch
+        {
+            return; // element not in the DOM yet
+        }
+
+        if (available <= 0) return;
+
+        // The row's children lay out in pre-zoom pixels, so n panels plus the gaps between
+        // them must fit within available / zoom.
+        double needed = n * PanelSlotWidth + (n - 1) * PanelRowGap;
+        double zoom = Math.Clamp(available / needed, 0.2, 1.0);
+        zoom = Math.Floor(zoom * 100) / 100.0; // round down; rounding up would wrap the last panel
+
+        SetUi(u => u with { PanelZoom = zoom });
         StateHasChanged();
     }
 
     private void SetActivePanel(int index)
     {
+        bool changed = _activePanelIndex != index;
         _activePanelIndex = index;
+
+        if (index >= 0 && index < _panelSlots.Count)
+            _panelSlots[index].HasBeenActive = true;
+
+        // The grid scores against one mode at a time; make it follow the selected hero so the
+        // list is always rated for whoever you are currently gearing.
+        if (changed)
+            _ = PushPanelModeToGrid(index);
+    }
+
+    // Applies a panel's own rating mode to the item grid. No-ops when the grid already uses it,
+    // so repeated selection does not trigger a full rescore.
+    private async Task PushPanelModeToGrid(int index)
+    {
+        if (index < 0 || index >= _panelSlots.Count)
+            return;
+
+        var panel = _panelSlots[index].Panel;
+        if (panel is null)
+            return;
+
+        string mode = panel.GetRatingMode();
+        if (string.IsNullOrWhiteSpace(mode) || mode == _ui.RatingMode)
+            return;
+
+        await HandleChangedRatingMode(mode);
+        StateHasChanged();
+    }
+
+    // Double-clicking a hero card applies that hero's focus/archetype to the item grid,
+    // so ratings, sides and stars in the list are scored for that hero. The panel's own
+    // rating mode is left alone, as are the other panels'.
+    private Task ApplyPanelRatingModeToGrid(int index)
+    {
+        // Assign directly rather than via SetActivePanel: that would call back into
+        // PushPanelModeToGrid and duplicate the work this method is about to do.
+        _activePanelIndex = index;
+        return PushPanelModeToGrid(index);
     }
 
     private bool _showEventCollection = false;
     private string _eventSearch = "";
+    // CSS decimal separator must be '.' regardless of the browser's culture - under fr-FR an
+    // interpolated double emits "12,5px", which is invalid CSS and silently drops the rule.
+    private static string Px(double v) =>
+        v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "px";
+
     private double _overlayHeightPx = 0;
     private ElementReference _scrollRef;
+    private ElementReference _zoomRef;
     private bool _overlayObserversStarted;
+
+    // ---- grid virtualization ----
+    // _rows holds every item in the save; the grid only ever renders the slice of
+    // _visibleRows that is actually on screen. Rendering all of them and hiding the
+    // filtered ones with `display:none` meant ~22 cells x N rows of DOM and render tree
+    // getting diffed on every StateHasChanged, which is what made the grid feel heavy.
+    private readonly List<ItemViewRow> _visibleRows = new();
+    private int _windowStart = 0;
+    private int _windowEnd = 0;
+    private double _rowHeightPx = 0;
+    private double _headerOffsetPx = 0;
+    private double _padTopPx = 0;
+    private double _padBottomPx = 0;
+    private double _scrollTopPx = 0;
+    private double _viewportPx = 0;
+
+    // Rows kept rendered above and below the viewport, so short scrolls do not need a
+    // re-render and the tooltip/hover targets exist slightly before they scroll in.
+    private const int GridOverscan = 8;
+
+    // Until the first real measurement arrives there is nothing to derive a row count
+    // from, so render enough to guarantee the JS side has a row to probe for height.
+    private const int InitialWindowSize = 60;
     private string _customFilterError = "";
     private bool _compactDisplay = true;
     public string[] CachedStatShadingStyles = new string[11];
@@ -1084,16 +1487,13 @@
     }
 
     // ======= selection ==========
-    public sealed class OverlayMeasure
+    // Reported by gridVirtualizer.js in the table's own (unzoomed) coordinate space.
+    public sealed class GridMetrics
     {
-        public double overlayHeight { get; set; }
-        public List<RowMeasure> rows { get; set; } = new();
-    }
-    public sealed class RowMeasure
-    {
-        public string? key { get; set; }
-        public double y { get; set; }
-        public double h { get; set; }
+        public double scrollTop { get; set; }
+        public double viewport { get; set; }
+        public double rowH { get; set; }
+        public double headerOffset { get; set; }
     }
 
     // Bind targets
@@ -1164,27 +1564,122 @@
 
 
     [JSInvokable]
-    public void OnGridLayoutChanged(OverlayMeasure m)
+    public void OnGridMetricsChanged(GridMetrics m)
     {
-        _overlayHeightPx = m.overlayHeight;
+        // rowH is 0 when no real row was on screen to probe; keep the last good value
+        // rather than collapsing the window to nothing.
+        // Quantized at the source: getBoundingClientRect returns sub-pixel values, and an
+        // unrounded row height that flickers in the 4th decimal would flip `changed` on
+        // every animation frame, re-rendering the grid forever while nothing moved.
+        if (m.rowH > 0)
+            _rowHeightPx = Math.Round(m.rowH, 2);
 
-        // Map measurements back into your model
-        // Example: dictionary by row.Id or whatever your key is
-        var map = m.rows
-            .Where(r => r.key is not null)
-            .ToDictionary(r => r.key!, r => (r.y, r.h));
+        _headerOffsetPx = m.headerOffset;
+        _scrollTopPx = m.scrollTop;
+        _viewportPx = m.viewport;
 
-        foreach (var row in _rows)
+        if (RecomputeWindow())
+            InvokeAsync(StateHasChanged);
+    }
+
+    // Rebuilds the filtered/sorted row list the grid actually renders from. IsHidden stays
+    // the source of truth for filtering; this is the materialized view of it.
+    private void RebuildVisibleRows()
+    {
+        _visibleRows.Clear();
+
+        foreach (var r in _rows)
         {
-            var key = row.Idx.ToString();
-            if (map.TryGetValue(key, out var v))
+            if (r.IsHidden)
             {
-                row.CachedY = v.y;
-                row.CachedHeight = v.h;
+                r.VisibleIndex = -1;
+                continue;
             }
+
+            r.VisibleIndex = _visibleRows.Count;
+            _visibleRows.Add(r);
         }
 
-        InvokeAsync(StateHasChanged);
+        RecomputeWindow();
+    }
+
+    // Derives the rendered slice and the two spacer heights from the last measurement.
+    // Returns true when anything the markup depends on actually moved, so scroll frames
+    // that stay inside the overscan cost no render.
+    private bool RecomputeWindow()
+    {
+        int count = _visibleRows.Count;
+
+        int start, end;
+        if (_rowHeightPx <= 0)
+        {
+            // No measurement yet. Render a fixed block so JS has a row to measure.
+            start = 0;
+            end = Math.Min(count, InitialWindowSize);
+        }
+        else
+        {
+            double top = Math.Max(0, _scrollTopPx - _headerOffsetPx);
+            int visible = (int)Math.Ceiling(_viewportPx / _rowHeightPx) + 1;
+
+            start = (int)Math.Floor(top / _rowHeightPx) - GridOverscan;
+            end = start + visible + (GridOverscan * 2);
+
+            start = Math.Clamp(start, 0, Math.Max(0, count - 1));
+            end = Math.Clamp(end, start, count);
+        }
+
+        double rowH = _rowHeightPx > 0 ? _rowHeightPx : 0;
+        double padTop = start * rowH;
+        double padBottom = Math.Max(0, (count - end) * rowH);
+        double overlayHeight = _headerOffsetPx + (count * rowH);
+
+        // Sub-pixel differences are not worth a render, and comparing exactly would let
+        // measurement noise drive an endless render loop.
+        static bool Differs(double a, double b) => Math.Abs(a - b) > 0.5;
+
+        bool changed =
+            start != _windowStart ||
+            end != _windowEnd ||
+            Differs(padTop, _padTopPx) ||
+            Differs(padBottom, _padBottomPx) ||
+            Differs(overlayHeight, _overlayHeightPx);
+
+        // Only commit when something is actually going to be re-rendered, so these fields
+        // never disagree with the values currently in the DOM.
+        if (changed)
+        {
+            _windowStart = start;
+            _windowEnd = end;
+            _padTopPx = padTop;
+            _padBottomPx = padBottom;
+            _overlayHeightPx = overlayHeight;
+        }
+
+        // Unconditional: VisibleIndex can change under an unchanged window (a re-sort),
+        // which moves the highlights even though the spacers do not budge.
+        UpdateEquippedRowHighlights();
+
+        return changed;
+    }
+
+    // The equipped-row highlights float in an absolutely positioned overlay. They used to
+    // be placed from a per-row JS measurement of the whole table; with virtualization an
+    // off-screen row has no element to measure, and uniform row height makes the
+    // measurement unnecessary anyway.
+    private void UpdateEquippedRowHighlights()
+    {
+        foreach (var r in _rows)
+        {
+            if (r.VisibleIndex < 0 || _rowHeightPx <= 0)
+            {
+                r.CachedHeight = 0;
+                continue;
+            }
+
+            r.CachedY = _headerOffsetPx + (r.VisibleIndex * _rowHeightPx);
+            r.CachedHeight = _rowHeightPx;
+        }
     }
 
 
@@ -1222,13 +1717,35 @@
             ClearPanelSelections(slot.Panel);
     }
 
-    private void ClearPanelSelections(CharacterPanel? panel)
+    // Non-zero while a batch of equip/unequip changes is being applied. Both SelectRow and
+    // DeselectRow normally kick off a recalculation per item; during a batch that is pure
+    // waste, since only the final state is ever displayed.
+    private int _bulkEquipDepth;
+
+    private void BeginBulkEquip()
+    {
+        _bulkEquipDepth++;
+        foreach (var s in _panelSlots)
+            s.Panel?.BeginBulkEquip();
+    }
+
+    private void EndBulkEquip()
+    {
+        foreach (var s in _panelSlots)
+            s.Panel?.EndBulkEquip();
+        _bulkEquipDepth--;
+    }
+
+    private void ClearPanelSelections(CharacterPanel? panel, bool respectLocks = false)
     {
         if (panel is null) return;
 
         List<ItemViewRow> equippedItems = panel.EquippedItems.Values.ToList();
         foreach (var v in equippedItems)
+        {
+            if (respectLocks && panel.IsSlotLocked(v.CurrentEquippedSlot)) continue;
             DeselectRow(v, panel);
+        }
     }
 
     private void DeselectRow(ItemViewRow row, CharacterPanel? panel = null)
@@ -1239,27 +1756,52 @@
         panel?.ChangeEquipment(row.CurrentEquippedSlot, null);
         row.CurrentEquippedSlot = "";
         row.CurrentEquippedPanel = null;
-        _ = UpdateCalculatedValues(false, true);
+
+        if (_bulkEquipDepth == 0)
+            _ = UpdateCalculatedValues(false, true);
     }
 
-    private void SelectRow(ItemViewRow row, CharacterPanel? panel = null)
-    {        
-        panel ??= ActivePanel;
-        if (panel == null) return;
-
+    // Which slot this row would land in on this panel, or null if the hero cannot wear it.
+    // Depends on current occupancy: a hero with a second weapon/pet slot fills the primary
+    // first and spills into "Extra". Equip Best consults this to know which picks a locked
+    // slot rules out, so it has to stay the single definition - SelectRow uses it too.
+    private string? ResolveTargetSlot(ItemViewRow row, CharacterPanel panel, bool avoidLockedPrimary = false)
+    {
         string extra = GetTypeOfExtraSlot(panel);
         string itemType = row.Type;
 
         // can't select weapons that you can't equip
         if (itemType == "Weapon" && !IsWeaponSetValid(row.Set, panel))
-            return;
+            return null;
 
-        if ((itemType == "Unknown") || (itemType == "") || (itemType == "Currency")) return;
-        if ((itemType == "Shield") && (extra != "Shield")) return;
+        if ((itemType == "Unknown") || (itemType == "") || (itemType == "Currency")) return null;
+        if ((itemType == "Shield") && (extra != "Shield")) return null;
         if (itemType == "Shield") { itemType = "Extra"; }
 
         if (panel.EquippedItems.ContainsKey(itemType) && (itemType == extra))
             itemType = "Extra";
+
+        // A locked primary is as good as full for a two-slot hero: spill into the extra slot
+        // rather than refusing the pick outright. Without this, locking an empty weapon slot
+        // on a Jester left the hero unarmed instead of just filling the other hand.
+        if (avoidLockedPrimary && itemType == extra && panel.IsSlotLocked(itemType))
+            itemType = "Extra";
+
+        return itemType;
+    }
+
+    // respectLocks is opt-in so that clicking a row in the grid still works normally: a lock
+    // is a promise about what Equip Best does, not a read-only flag on the slot.
+    private void SelectRow(ItemViewRow row, CharacterPanel? panel = null, bool respectLocks = false)
+    {        
+        panel ??= ActivePanel;
+        if (panel == null) return;
+
+        string? resolved = ResolveTargetSlot(row, panel, avoidLockedPrimary: respectLocks);
+        if (resolved is null) return;
+        string itemType = resolved;
+
+        if (respectLocks && panel.IsSlotLocked(itemType)) return;
 
         if (panel.EquippedItems.ContainsKey(itemType))
             DeselectRow(panel.EquippedItems[itemType], panel);
@@ -1271,7 +1813,9 @@
         panel?.ChangeEquipment(itemType, row);
         row.CurrentEquippedSlot = itemType;
         row.CurrentEquippedPanel = panel;
-        _ = UpdateCalculatedValues(false, true);
+
+        if (_bulkEquipDepth == 0)
+            _ = UpdateCalculatedValues(false, true);
     }
 
     private bool IsSelected(ItemViewRow row)
@@ -1346,8 +1890,32 @@
     // Equipping!
 
     private Task HandleChangedHero()
-    {        
-        ApplyFilters();
+    {
+        // During a bulk reload the loop applies filters and renders once at the end; doing
+        // it here re-renders the page (and with it all nine panels) once per panel.
+        if (_bulkEquipDepth == 0)
+        {
+            ApplyFilters();
+            StateHasChanged(); // refresh the "Selected" metric card
+        }
+
+        if (_panelRestoreInProgress)
+        {
+            // Each restored panel fires this exactly once, at the end of its own
+            // OnHeroChanged continuation - after that panel's rating mode is applied.
+            // Counting completions is what makes "all panels are done" deterministic:
+            // SelectedHero is assigned synchronously for every slot inside the reload
+            // loop, so inspecting it would report done on the very first callback.
+            if (_panelsAwaitingRestore > 0)
+                _panelsAwaitingRestore--;
+
+            if (_panelsAwaitingRestore > 0)
+                return Task.CompletedTask;
+
+            _panelRestoreInProgress = false;
+        }
+
+        SavePanelState();
 
         return Task.CompletedTask;
     }
@@ -1376,11 +1944,20 @@
 
         if (info != null && !string.IsNullOrWhiteSpace(info.SearchFilter))
             await ApplySearch(info.SearchFilter);
+
+        SavePanelState();
     }
 
     private Task HandleEquipmentClick(ItemViewRow row)
-    {        
-        JS.InvokeVoidAsync("scrollRowIntoView", row.Idx);
+    {
+        // The row is very likely not rendered (the grid only holds the visible window),
+        // so scroll to its computed offset rather than looking up its element.
+        if (row.VisibleIndex >= 0 && _rowHeightPx > 0)
+        {
+            double y = _headerOffsetPx + (row.VisibleIndex * _rowHeightPx);
+            JS.InvokeVoidAsync("gridVirtualizer.scrollToLocalY", _scrollRef, _zoomRef, y);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -1399,17 +1976,27 @@
         if (panel == null)
             return Task.CompletedTask;
 
-        ClearPanelSelections(panel);
-        if (panel.SelectedHeroInfo == null)
+        // Every panel is suspended, not just this one: SelectRow calls DeselectRow on
+        // whichever panel currently holds a contested item, so the churn is not local.
+        BeginBulkEquip();
+        try
         {
-            return Task.CompletedTask;
+            ClearPanelSelections(panel);
+            if (panel.SelectedHeroInfo == null)
+                return Task.CompletedTask;
+
+            foreach (var v in panel.SelectedHeroInfo.Equipment)
+            {
+                if (v.cachedItemRow != null)
+                    SelectRow(v.cachedItemRow, panel);
+            }
+        }
+        finally
+        {
+            EndBulkEquip();
         }
 
-        foreach (var v in panel.SelectedHeroInfo.Equipment)
-        {
-            if (v.cachedItemRow != null)
-                SelectRow(v.cachedItemRow, panel);
-        }
+        _ = UpdateCalculatedValues(false, true);
         return Task.CompletedTask;
     }
 
@@ -1421,8 +2008,18 @@
 
     private Task HandleEquipClear(CharacterPanelSlot slot)
     {
-        ClearPanelSelections(slot.Panel);
+        ClearPanelSelections(slot.Panel, respectLocks: true);
         return Task.CompletedTask;
+    }
+
+    // A lock lives on the panel; this only mirrors it into the saved snapshot.
+    private void HandleSlotLockChanged(CharacterPanelSlot slot)
+    {
+        if (slot.Panel is not null)
+            slot.LockedSlots = slot.Panel.GetLockedSlots().ToList();
+
+        SavePanelState();
+        StateHasChanged();
     }
 
 
@@ -1644,6 +2241,10 @@
         public string Theme { get; init; } = "light";
 
         public double PanelZoom { get; init; } = 1.0;
+
+        // 0 = manual (use PanelZoom as-is); otherwise the zoom is recomputed to fit this many
+        // hero panels across the window.
+        public int PanelsPerRow { get; init; } = 0;
         public string DPSMode { get; init; } = "DPS";
 
         // bump this when baking new items
@@ -1652,6 +2253,40 @@
         public ImmutableArray<string> SelectedTypes { get; init; } = ["Helmet", "Torso", "Gauntlet", "Boots"];
         public ImmutableArray<string> SelectedSets { get; init; } = ["Chain", "Mail", "Pristine", "Leather", "Plate"];
         public ImmutableArray<string> SelectedOther { get; init; } = ["Exclude Events"];
+
+        // Hero panels open at the time of the last change, so a page reload restores the
+        // same set of heroes instead of dropping back to a single default panel.
+        public ImmutableArray<PanelState> Panels { get; init; } = ImmutableArray<PanelState>.Empty;
+
+        // User-defined scoring targets, selectable per hero alongside the built-in presets.
+        public ImmutableArray<CustomProfileState> Profiles { get; init; } = ImmutableArray<CustomProfileState>.Empty;
+    }
+
+    public sealed record CustomProfileState
+    {
+        public string Name { get; init; } = "";
+        // 11 entries, indexed by DDStat (slot 0 unused).
+        public ImmutableArray<double> Weights { get; init; } = ImmutableArray<double>.Empty;
+        public ImmutableArray<int> Minimums { get; init; } = ImmutableArray<int>.Empty;
+        public ImmutableArray<int> CharacterMinimums { get; init; } = ImmutableArray<int>.Empty;
+        public int MinResist { get; init; }
+        public bool EquipBestWeapons { get; init; }
+        public bool EquipBestPets { get; init; }
+        public int ExpectedLevel { get; init; }
+        public string Icon { get; init; } = "";
+    }
+
+    public sealed record PanelState
+    {
+        // Formatted hero label as shown in the panel's dropdown ("Name (Class)").
+        public string Hero { get; init; } = "";
+        // Formatted rating mode label ("Name (Name) [stats]").
+        public string RatingMode { get; init; } = "";
+        public bool Locked { get; init; }
+        public bool ShowUpgraded { get; init; }
+        public int Priority { get; init; }
+        // Slot names (same keys as EquippedItems) the user pinned against Equip Best.
+        public ImmutableArray<string> LockedSlots { get; init; } = ImmutableArray<string>.Empty;
     }
 
     private static bool DifferentSelection(List<string>? a, List<string>? b)
@@ -1706,13 +2341,20 @@
             slot.Panel?.SetUIFlags(_ui.Censor);
 
         if (bNeedUpdateMode) SetDisplayedMode(_ui.RatingMode);
-        if (bNeedUpdateFilters) ApplyFilters();
 
-        if (bNeedUpdateRating || bNeedUpdateDPS)
-            _ = UpdateCalculatedValues(bNeedUpdateRating, bNeedUpdateDPS);
+        // Nine panels each set the rating mode as they reload. The reload loop finishes with
+        // ApplyFilters + UpdateCalculatedValues(true, true), which subsumes all of this, so
+        // doing it per panel is nine redundant passes over every row.
+        if (_bulkEquipDepth == 0)
+        {
+            if (bNeedUpdateFilters) ApplyFilters();
 
-        if (bNeedUpdateCache)
-            UpdateCachedDisplayValues();
+            if (bNeedUpdateRating || bNeedUpdateDPS)
+                _ = UpdateCalculatedValues(bNeedUpdateRating, bNeedUpdateDPS);
+
+            if (bNeedUpdateCache)
+                UpdateCachedDisplayValues();
+        }
 
         if (prev.IconVersion != _ui.IconVersion)
         {
@@ -1755,7 +2397,7 @@
 
         // Strings: fall back to defaults if empty/whitespace
         var ratingMode = string.IsNullOrWhiteSpace(s.RatingMode)     ? d.RatingMode     : s.RatingMode;
-        var layout     = string.IsNullOrWhiteSpace(s.ItemBoxLayout)  ? d.ItemBoxLayout  : s.ItemBoxLayout;
+        var layout     = s.ItemBoxLayout is "4x3" or "5x3" or "6x4" ? s.ItemBoxLayout : d.ItemBoxLayout;
         var dpsMode    = string.IsNullOrWhiteSpace(s.DPSMode)        ? d.DPSMode        : s.DPSMode;
         var theme      = s.Theme is "light" or "dark" ? s.Theme : "light";
 
@@ -1815,10 +2457,11 @@
         if (_ui.ItemBoxLayout == "4x3") itemsPerPage = 12;
         else if (_ui.ItemBoxLayout == "6x4") itemsPerPage = 24;
         else if (_ui.ItemBoxLayout == "5x3") itemsPerPage = 15;
-        else 
+        else
         {
-            // revert to 5x3, since the value is bad
-            SetUi(u => u with { ItemBoxLayout = "5x3" });
+            // Called per row from inside the render loop, so this cannot call SetUi to
+            // repair the value - that would mutate state mid-render. Unrecognised layouts
+            // are normalized on load instead (NormalizeCommon).
             itemsPerPage = 15;
         }
 
@@ -1922,14 +2565,18 @@
         return "cell-stat-dimmed";
     }
 
-    int VisibleCount => _rows.Count(r => !r.IsHidden);
+    int VisibleCount => _visibleRows.Count;
     int TotalCount => _rows.Count;
 
 
     private void ApplyFilters()
     {
         if (_rows.Count == 0)
+        {
+            _visibleRows.Clear();
+            RecomputeWindow();
             return;
+        }
 
         bool onlyEvents = _ui.SelectedOther.Contains("Only Events");
         bool excludeEvents = _ui.SelectedOther.Contains("Exclude Events");
@@ -2039,6 +2686,8 @@
 
             itemRow.IsHidden = !includeItem;
         }
+
+        RebuildVisibleRows();
     }
 
     private async Task ApplySearch(string s)
@@ -2075,6 +2724,16 @@
             return;
 
         if ((mode == null) || (mode == ""))
+            return;
+
+        // Recorded for both paths. The preset branch used to leave it untouched, so going
+        // preset -> custom -> same preset would hit the no-op guard above with a stale
+        // _activeCustomTarget still driving the grid.
+        _currentSetMode = mode;
+
+        // A custom target replaces the preset priority lists entirely.
+        _activeCustomTarget = ResolveCustomTarget(mode);
+        if (_activeCustomTarget != null)
             return;
 
         foreach (var v in Ratings.RatingModes)
@@ -2127,35 +2786,45 @@
         Dictionary<string, int> BestPieces = new Dictionary<string, int>();
         var hinfo = panel.SelectedHeroInfo;
 
-        List<string> ExcludedQualities = new List<string>();
+        // Snapshot the loadout so the panel can light up whatever this run moves. Taken by slot
+        // rather than by item, so a piece shuffled from one slot to another still reads as a
+        // change in both.
+        var before = panel.EquippedItems.ToDictionary(kv => kv.Key, kv => kv.Value.Idx);
 
-        if (hinfo != null)
-        {
-            int level = hinfo.HeroLevel;
-            if (level < 60) ExcludedQualities.Add("Godly");
-            if (level < 74) ExcludedQualities.Add("Mythical");
-            if (level < 78) ExcludedQualities.Add("Trans");
-            if (level < 83) ExcludedQualities.Add("Supreme");
-            if (level < 90) ExcludedQualities.Add("Ult90");
-            if (level < 93) ExcludedQualities.Add("Ult93");
-            if (level < 100) ExcludedQualities.Add("Ult+");
-            if (level < 100) ExcludedQualities.Add("Ult++");
-        }
+        // No hero data (e.g. a "Test <Class>" placeholder) means no level to gate against, so
+        // allow everything rather than silently hiding the whole collection.
+        int heroLevel = hinfo?.HeroLevel ?? int.MaxValue;
+        List<string> ExcludedQualities = Ratings.ExcludedQualitiesForLevel(heroLevel);
 
-        // Collect items locked on other panels
+        // Collect items this run may not touch: everything worn on a panel-locked panel, plus
+        // anything sitting in an individually locked slot on any other panel. Both are promises
+        // that the piece stays where it is, so neither may be pulled onto this hero.
         var lockedItems = new HashSet<int>();
         foreach (var otherSlot in _panelSlots)
         {
-            if (!otherSlot.IsLocked || otherSlot.Panel == panel) continue;
-            if (otherSlot.Panel is null) continue;
-            foreach (var equipped in otherSlot.Panel.EquippedItems.Values)
-                lockedItems.Add(equipped.Idx);
+            if (otherSlot.Panel is null || otherSlot.Panel == panel) continue;
+
+            foreach (var kv in otherSlot.Panel.EquippedItems)
+                if (otherSlot.IsLocked || otherSlot.Panel.IsSlotLocked(kv.Key))
+                    lockedItems.Add(kv.Value.Idx);
+        }
+
+        // This panel's own locked slots are handled positionally rather than by item: the slot
+        // keeps whatever it holds (including nothing), and every pick that would land there is
+        // discarded. Resolved up front, before the equip pass starts moving things around.
+        bool AnySlotLocked = panel.GetLockedSlots().Any();
+        bool LandsInLockedSlot(ItemViewRow r)
+        {
+            if (!AnySlotLocked) return false;
+            var target = ResolveTargetSlot(r, panel, avoidLockedPrimary: true);
+            return target is not null && panel.IsSlotLocked(target);
         }
 
         for (int i = 0; i < _rows.Count; i++)
         {
             var r = _rows[i];            
-            if (!r.IsHidden && r.IsEligibleForBest && !ExcludedQualities.Contains(r.Quality) && !lockedItems.Contains(r.Idx))
+            if (!r.IsHidden && r.IsEligibleForBest && !ExcludedQualities.Contains(r.Quality) && !lockedItems.Contains(r.Idx)
+                && !LandsInLockedSlot(r))
             {
                 TestForBestPiece(r.Type, r.Set, r.Rating + (_ui.SidesAreImportant ? r.Sides/2:0), BestPieces);
             }
@@ -2193,6 +2862,13 @@
         {
             var r = _rows[i];
             if (r.IsHidden || !r.IsEligibleForBest || lockedItems.Contains(r.Idx)) continue;
+            if (LandsInLockedSlot(r)) continue;
+
+            // The pass above only skipped over-level items when picking the best rating per
+            // slot; without this the equip pass could still select one whose rating happened
+            // to tie that best, putting unequippable gear on the hero.
+            if (!Ratings.IsQualityAllowedForLevel(r.Quality, heroLevel)) continue;
+
             if ((r.Set == bestSet) || (r.Set == "Any"))
             {
                 string typeString = bestSet + "_" + r.Type;
@@ -2203,12 +2879,222 @@
                     {
                         BestPieces[typeString] = -99999;
                         NameString += r.Name + " ";
-                        SelectRow(_rows[i], panel);
+                        SelectRow(_rows[i], panel, respectLocks: true);
                     }
                 }
             }
         }
+
+        // Weapons and pets sit outside the armor-set scoring above (their Set is the hero class,
+        // or "Any" for pets), so they get their own pass - and only for a custom target that asks
+        // for it. A builder target has no use for either; a DPS target wants both.
+        if (_activeCustomTarget?.EquipBestWeapons == true) EquipBestOfType("Weapon", panel, heroLevel, lockedItems);
+        if (_activeCustomTarget?.EquipBestPets == true) EquipBestOfType("Pet", panel, heroLevel, lockedItems);
+
+        EnforceCharacterMinimums(panel, heroLevel, lockedItems, bestSet);
+
+        // Emptied slots count too - "Equip Best took your shield off" is worth seeing.
+        var after = panel.EquippedItems.ToDictionary(kv => kv.Key, kv => kv.Value.Idx);
+        var changed = before.Keys.Union(after.Keys)
+                            .Where(k => !before.TryGetValue(k, out var b)
+                                        || !after.TryGetValue(k, out var a)
+                                        || a != b)
+                            .ToList();
+        panel.MarkChangedSlots(changed);
+
         _ = UpdateCalculatedValues(false, true);
+    }
+
+    // What one item adds to a character stat, matching CharacterPanel.UpdateCharacterTotalStats
+    // exactly - if the two ever disagree the panel would show a number the constraint thinks it
+    // satisfied. Upgraded values are used because that is what the item is scored on.
+    private static int StatContribution(ItemViewRow r, int stat)
+    {
+        int value = r.UpgradedStats[stat];
+        float multiplier = (r.IsArmor && value >= 0) ? r.SetBonus : 1.0f;
+        return (int)Math.Ceiling(multiplier * value);
+    }
+
+    // Character minimums are a floor on the finished hero, not on any one item, so they cannot be
+    // applied by the scorer - a piece that carries no Hero Speed is not a bad piece. Instead the
+    // best-rated loadout is built first and then repaired: repeatedly take whichever single swap
+    // closes the most of the remaining deficit per point of rating surrendered, until the floors
+    // are met or nothing helps. Greedy rather than exhaustive; with one or two floors on stats no
+    // build weights (Hero Speed, Cast Rate) it lands on the same answer as a full search would.
+    private void EnforceCharacterMinimums(CharacterPanel panel, int heroLevel, HashSet<int> lockedItems, string bestSet)
+    {
+        var target = _activeCustomTarget;
+        if (target is null) return;
+
+        var mins = target.CharacterMinimums;
+        var constrained = new List<int>();
+        for (int i = 1; i < 11; i++)
+            if (mins[i] > 0) constrained.Add(i);
+        if (constrained.Count == 0) return;
+
+        // Hero level-up points count toward the floor, the same as they do on the panel.
+        var totals = new int[11];
+        var hinfo = panel.SelectedHeroInfo;
+        foreach (int i in constrained)
+        {
+            totals[i] = hinfo != null ? hinfo.Stats[i] : 0;
+            foreach (var r in panel.EquippedItems.Values)
+                totals[i] += StatContribution(r, i);
+        }
+
+        int Shortfall(int[] t)
+        {
+            int sum = 0;
+            foreach (int i in constrained) sum += Math.Max(0, mins[i] - t[i]);
+            return sum;
+        }
+
+        int shortfall = Shortfall(totals);
+        if (shortfall == 0) return;
+
+        int Score(ItemViewRow r) => r.Rating + (_ui.SidesAreImportant ? r.Sides / 2 : 0);
+
+        // Only slots Equip Best filled in the first place may be disturbed. A weapon or pet the
+        // user placed by hand stays put unless they opted that type into Equip Best.
+        bool OwnsType(string t) =>
+            t is "Helmet" or "Torso" or "Gauntlet" or "Boots" or "Bracers" or "Brooch" or "Mask" or "Shield"
+            || (t == "Weapon" && target.EquipBestWeapons)
+            || (t == "Pet" && target.EquipBestPets);
+
+        // Like for like: same type, and for armor the same set, so a repair can never break the
+        // set bonus the first pass was chosen for.
+        bool CandidateOk(ItemViewRow c, ItemViewRow current)
+        {
+            if (ReferenceEquals(c, current)) return false;
+            if (c.Type != current.Type) return false;
+            if (c.IsHidden || lockedItems.Contains(c.Idx)) return false;
+            if (c.CurrentEquippedPanel == panel) return false;
+            if (!Ratings.IsQualityAllowedForLevel(c.Quality, heroLevel)) return false;
+            if (c.Type == "Weapon") return IsWeaponSetValid(c.Set, panel);
+            if (c.Type == "Pet") return true;
+            return c.Set == bestSet || c.Set == "Any";
+        }
+
+        // Bounded so a pathological pool cannot spin; there are only ten slots to fix anyway.
+        for (int pass = 0; pass < 12 && shortfall > 0; pass++)
+        {
+            string? bestKey = null;
+            ItemViewRow? bestPick = null;
+            double bestEfficiency = 0;
+            int bestShortfall = shortfall;
+
+            foreach (var kv in panel.EquippedItems.ToList())
+            {
+                var current = kv.Value;
+                if (!OwnsType(current.Type)) continue;
+                if (panel.IsSlotLocked(kv.Key)) continue;
+                int currentScore = Score(current);
+
+                foreach (var candidate in _rows)
+                {
+                    if (!CandidateOk(candidate, current)) continue;
+
+                    int newShortfall = 0;
+                    foreach (int i in constrained)
+                    {
+                        int t = totals[i] - StatContribution(current, i) + StatContribution(candidate, i);
+                        newShortfall += Math.Max(0, mins[i] - t);
+                    }
+
+                    if (newShortfall >= shortfall) continue;
+
+                    // +1 keeps a free swap (one that costs no rating) at the top of the ranking
+                    // instead of dividing by zero.
+                    int cost = Math.Max(0, currentScore - Score(candidate));
+                    double efficiency = (shortfall - newShortfall) / (cost + 1.0);
+
+                    if (efficiency > bestEfficiency)
+                    {
+                        bestEfficiency = efficiency;
+                        bestKey = kv.Key;
+                        bestPick = candidate;
+                        bestShortfall = newShortfall;
+                    }
+                }
+            }
+
+            if (bestKey is null || bestPick is null) break;
+
+            var replaced = panel.EquippedItems[bestKey];
+            foreach (int i in constrained)
+                totals[i] += StatContribution(bestPick, i) - StatContribution(replaced, i);
+            shortfall = bestShortfall;
+
+            DeselectRow(replaced, panel);
+            SelectRow(bestPick, panel, respectLocks: true);
+        }
+    }
+
+    // Picks the highest rated visible row of one type, treating it exactly like an armor slot.
+    // The rating ignores weapon/pet damage data, so this is only useful once the grid has been
+    // filtered down to the candidates the hero actually wants - which is the point of the toggle.
+    private void EquipBestOfType(string type, CharacterPanel panel, int heroLevel, HashSet<int> lockedItems)
+    {
+        // Jester / Series EV / Barbarian carry a second weapon, the Summoner a second pet.
+        int slotCount = GetTypeOfExtraSlot(panel) == type ? 2 : 1;
+
+        // A locked slot of this type is one fewer slot to fill, and its occupant is off the
+        // table as a candidate - otherwise the pass below would strip it and put it back.
+        var lockedOfType = panel.EquippedItems
+                                .Where(kv => panel.IsSlotLocked(kv.Key) && kv.Value.Type == type)
+                                .ToList();
+
+        // An empty locked slot still counts against the budget: locking an empty slot is how
+        // you say "leave this one empty".
+        int lockedSlotCount = 0;
+        var slotsForType = GetTypeOfExtraSlot(panel) == type
+            ? new[] { type, "Extra" }
+            : new[] { type };
+
+        foreach (var slotName in slotsForType)
+            if (panel.IsSlotLocked(slotName)
+                && (!panel.EquippedItems.TryGetValue(slotName, out var held) || held.Type == type))
+                lockedSlotCount++;
+
+        slotCount -= lockedSlotCount;
+        if (slotCount <= 0) return;
+
+        var pinned = new HashSet<int>(lockedOfType.Select(kv => kv.Value.Idx));
+
+        var picks = new List<ItemViewRow>();
+
+        for (int slot = 0; slot < slotCount; slot++)
+        {
+            ItemViewRow? best = null;
+            int bestScore = int.MinValue;
+
+            foreach (var r in _rows)
+            {
+                if (r.Type != type) continue;
+                if (r.IsHidden || lockedItems.Contains(r.Idx) || picks.Contains(r)) continue;
+                if (pinned.Contains(r.Idx)) continue;
+                if (!Ratings.IsQualityAllowedForLevel(r.Quality, heroLevel)) continue;
+                if (type == "Weapon" && !IsWeaponSetValid(r.Set, panel)) continue;
+
+                int score = r.Rating + (_ui.SidesAreImportant ? r.Sides / 2 : 0);
+                if (score > bestScore) { bestScore = score; best = r; }
+            }
+
+            if (best == null) break;
+            picks.Add(best);
+        }
+
+        // Nothing visible to pick from: leave what the hero already wears rather than stripping it.
+        if (picks.Count == 0) return;
+
+        // Clear before equipping: on a two-slot hero SelectRow would otherwise push both picks
+        // into the extra slot and leave whatever was already in the primary one untouched.
+        foreach (var equipped in panel.EquippedItems.Values.ToList())
+            if (equipped.Type == type && !panel.IsSlotLocked(equipped.CurrentEquippedSlot))
+                DeselectRow(equipped, panel);
+
+        foreach (var pick in picks)
+            SelectRow(pick, panel, respectLocks: true);
     }
 
     private void UpdateEquipmentRatingAndType()
@@ -2313,7 +3199,9 @@
         for (int i = 0; i < n; i++)
         {            
             var r = _rows[i];
-            newRatings[i] = Ratings.EvalRatingAndUpgrades(r, _RatingStatsPriority, _SidesStatsPriority, _bRequireResists, (_ui.DPSMode == "DPS"));
+            newRatings[i] = _activeCustomTarget != null
+                ? Ratings.EvalWeightedTarget(r, _activeCustomTarget, (_ui.DPSMode == "DPS"))
+                : Ratings.EvalRatingAndUpgrades(r, _RatingStatsPriority, _SidesStatsPriority, _bRequireResists, (_ui.DPSMode == "DPS"));
 
             if (((i & 127) == 0) && (i!=0))
             {
@@ -2694,6 +3582,7 @@
         }
 
         _rows.Sort(Compare);
+        RebuildVisibleRows();
     }
 
 
@@ -2826,31 +3715,75 @@
         SetUi(newState);
         await JS.InvokeVoidAsync("setTheme", _ui.Theme);
 
+        RebuildTargetsFromUi();
+
+        // Recreate the hero panels this browser had open before doing anything slow, so
+        // they are already in the tree when the restored file's hero data arrives.
+        RestorePanelSlots();
+
         for (int i = 0; i < 11; i++)
             CachedStatShadingStyles[i] = "";
 
         await LoadSearchHistoryAsync();
 
+        // Decide up front whether there is anything to restore. Both checks are cheap
+        // IndexedDB reads, and knowing the answer now lets us show progress through the
+        // template-database download and file parse that follow.
+        bool supportsHandles = await JS.InvokeAsync<bool>("dropzone.supportsHandles");
+        _restoreFileName = await JS.InvokeAsync<string?>("dropzone.tryLoadCachedFilename");
+        bool hasHandle = supportsHandles && await JS.InvokeAsync<bool>("dropzone.hasLast");
 
-        // read the template database
-        if (!_templateDBIsLoaded)
+        _restoring = hasHandle || !string.IsNullOrEmpty(_restoreFileName);
+        if (_restoring)
         {
-            await TemplateDB.Load(Http, "DunDefTemplates.dbz");
-            _templateDBIsLoaded = true;
-            _damageCalculator = new DamageCalculator(TemplateDB);
+            _restoreStatus = "Loading item database…";
+            StateHasChanged();
+            await Task.Yield();
         }
 
-        if (await JS.InvokeAsync<bool>("dropzone.supportsHandles"))
+        try
         {
-            var ok = await JS.InvokeAsync<bool>("dropzone.tryLoadLastHandleAndRead", _dotNetRef); // returns true if it loaded bytes & called into .NET or returned bytes
-            if (ok) return;
-        }
+            // read the template database
+            if (!_templateDBIsLoaded)
+            {
+                await TemplateDB.Load(Http, "DunDefTemplates.dbz");
+                _templateDBIsLoaded = true;
+                _damageCalculator = new DamageCalculator(TemplateDB);
+            }
 
-        var oldFileName = await JS.InvokeAsync<string?>("dropzone.tryLoadCachedFilename"); // from IndexedDB
-        var cachedList = await JS.InvokeAsync<int[]?>("dropzone.tryLoadCachedDunBytes");
-        var cached = cachedList?.Select(i => (byte)i).ToArray();
-        if (cached is { Length: > 0 })
-            await LoadDunBytesAsync(oldFileName ?? "", cached, TemplateDB);
+            if (_restoring)
+            {
+                _restoreStatus = string.IsNullOrEmpty(_restoreFileName)
+                    ? "Reading your last save file…"
+                    : $"Reading {_restoreFileName}…";
+                StateHasChanged();
+                await Task.Yield();
+            }
+
+            if (supportsHandles)
+            {
+                var ok = await JS.InvokeAsync<bool>("dropzone.tryLoadLastHandleAndRead", _dotNetRef); // returns true if it loaded bytes & called into .NET or returned bytes
+                if (ok) return;
+            }
+
+            var oldFileName = _restoreFileName; // from IndexedDB
+            var cachedList = await JS.InvokeAsync<int[]?>("dropzone.tryLoadCachedDunBytes");
+            var cached = cachedList?.Select(i => (byte)i).ToArray();
+            if (cached is { Length: > 0 })
+                await LoadDunBytesAsync(oldFileName ?? "", cached, TemplateDB);
+        }
+        finally
+        {
+            _restoring = false;
+            // Nothing loaded means no hero data, so no panel will ever settle and release
+            // the guard. Drop it here so later edits still persist.
+            if (!_showContent)
+            {
+                _panelRestoreInProgress = false;
+                _panelsAwaitingRestore = 0;
+            }
+            StateHasChanged();
+        }
     }
 
     public int _renderCount = 0;
@@ -2858,7 +3791,15 @@
 
     protected override bool ShouldRender()
     {
-        //Console.WriteLine($"{GetType().Name} ShouldRender() = true");        
+        // A bulk reload fires roughly three EventCallbacks per panel (OnEquipFromFile,
+        // OnChangedRatingMode, OnChangedHero), and an EventCallback re-renders its receiver
+        // - this page. Each of those re-renders all nine CharacterPanels, because none of
+        // them override ShouldRender. That was 27 page renders -> 252 panel renders for one
+        // file load. Nothing is on screen until the loop finishes (the grid is still hidden
+        // behind _gridReady), so none of the intermediate frames were ever worth drawing.
+        if (_bulkEquipDepth > 0)
+            return false;
+
         return true;
     }
 
@@ -2883,42 +3824,82 @@
             _atlasReady = true;
 
             StateHasChanged();
+            await ApplyPanelsPerRow();
         }
 
         if (_showContent && !_overlayObserversStarted)
         {
             _overlayObserversStarted = true;
-            await JS.InvokeVoidAsync("gridOverlayObservers.start", _scrollRef, _tableRef, _dotNetRef);
+            await JS.InvokeVoidAsync("gridVirtualizer.start", _scrollRef, _tableRef, _zoomRef, _dotNetRef);
         }
 
         if (_needsAtlasRender && _showContent && _atlasReady)
         {
             _needsAtlasRender = false;
-            await JS.InvokeVoidAsync("atlasIcons.renderAllCached");
+            await JS.InvokeVoidAsync("atlasIcons.refresh");
         }
 
-        if (_pendingHeroReload is not null)
+        if (_pendingHeroReload is not null && !_heroReloadInFlight)
         {
-            bool anyPanel = false;
-            foreach (var slot in _panelSlots)
+            // Wait for every panel's @ref. Reloading only the ready ones and then consuming
+            // _pendingHeroReload left the rest permanently without hero data.
+            bool allPanelsReady = _panelSlots.All(s => s.Panel is not null);
+
+            if (allPanelsReady || _panelSlots.Count == 0)
             {
-                if (slot.Panel is not null)
+                _heroReloadInFlight = true;
+                try
                 {
-                    slot.Panel.SetUIFlags(_ui.Censor);
-                    slot.Panel.Reload(_pendingHeroReload, null);
-                    anyPanel = true;
+                    // Captured locally on purpose. Reload() ends in StateHasChanged(), which
+                    // re-enters OnAfterRenderAsync mid-loop; the nested pass used to finish the
+                    // work and null _pendingHeroReload, after which this loop called
+                    // Reload(null) - an empty hero list, so panels fell back to the
+                    // "Test <Class>" placeholders and overwrote the correct hero.
+                    var heroesToLoad = _pendingHeroReload;
+
+                                        // Wrap the whole loop, not just each panel: reloading panel 5 can pull an
+                    // item off panel 2, so the render churn crosses panels.
+                    BeginBulkEquip();
+                    try
+                    {
+                        foreach (var slot in _panelSlots)
+                        {
+                            // Equipment still points at ItemViewRows from the previous file; drop
+                            // it before Reload re-equips from the newly loaded hero data.
+                            slot.Panel!.ClearAllEquipment();
+                            slot.Panel.SetUIFlags(_ui.Censor);
+                            slot.Panel.SetShowUpgraded(slot.ShowUpgraded);
+                            slot.Panel.SetLockedSlots(slot.LockedSlots);
+                            slot.Panel.Reload(heroesToLoad, null, slot.PendingHero, slot.PendingRatingMode);
+                            slot.PendingHero = null;
+                            slot.PendingRatingMode = null;
+                        }
+                    }
+                    finally
+                    {
+                        EndBulkEquip();
+                    }
+
+                    // Every panel was just re-equipped from the save. Only the selected one has
+                    // been worked with, so the rest keep their overlay hidden until clicked.
+                    for (int i = 0; i < _panelSlots.Count; i++)
+                        _panelSlots[i].HasBeenActive = (i == _activePanelIndex);
+
+                    if (heroesToLoad.Count > 0)
+                        _lastLoadedHeroes = new List<DDHeroInfo>(heroesToLoad);
+                    _pendingHeroReload = null;
+
+                    ApplyFilters();
+                    await UpdateCalculatedValues(true, true);
+
+                    await Task.Delay(100);
+                    _gridReady = true;
+                    await InvokeAsync(StateHasChanged);
                 }
-            }
-            if (anyPanel)
-            {
-                if ((_pendingHeroReload != null) && (_pendingHeroReload.Count > 0))
-                    _lastLoadedHeroes = _pendingHeroReload;
-                _pendingHeroReload = null;
-                ApplyFilters();
-                await UpdateCalculatedValues(true, true);
-                await Task.Delay(100);
-                _gridReady = true;
-                await InvokeAsync(StateHasChanged);
+                finally
+                {
+                    _heroReloadInFlight = false;
+                }
             }
         }
 
@@ -2935,6 +3916,7 @@
                     .ToHashSet();
 
                 newSlot.Panel.SetUIFlags(_ui.Censor);
+                newSlot.Panel.SetShowUpgraded(newSlot.ShowUpgraded);
                 newSlot.Panel.Reload(_lastLoadedHeroes, otherSelectedHeroes);
                 _pendingReloadPanelId = -1;
                 StateHasChanged();                
@@ -2951,7 +3933,7 @@
     {
         _saveCts?.Cancel(); _saveCts?.Dispose(); _saveCts = null;
         _calculatedValuesCts?.Cancel(); _calculatedValuesCts?.Dispose(); _calculatedValuesCts = null;
-        try { await JS.InvokeVoidAsync("gridOverlayObservers.stop", _scrollRef); } catch { }
+        try { await JS.InvokeVoidAsync("gridVirtualizer.stop", _scrollRef); } catch { }
         _dotNetRef?.Dispose();
     }
 
@@ -2991,6 +3973,8 @@
                 ItemViewRow itemViewRow = db.Items[i].ToItemViewRow();
                 _rows.Add(itemViewRow);
 
+                // Scored once here; both GetBestValue passes below read the same numbers.
+                Ratings.ComputeRatings(itemViewRow);
                 (int value, itemViewRow.BestFor) = Ratings.GetBestValue(true, itemViewRow);
 
                 // don't override set event values
@@ -3009,6 +3993,8 @@
                 v.UpdateValueDisplay();
             }
 
+            RebuildVisibleRows();
+
             // Event collection counts + overlay data (unique names in guide, plus your owned counts)
             RebuildEventCollection();
             CalculateVanityTotals();
@@ -3018,7 +4004,10 @@
 
             _showContent = true;
             _needsAtlasRender = true;
-            _pendingHeroReload = db.Heroes;          
+            // Copy, never alias: LoadFromDun calls Heroes.Clear() on this very list, so a
+            // second load would empty the list the panels are still reloading from, leaving
+            // them with no real heroes (dropdown shows only the "Test <Class>" entries).
+            _pendingHeroReload = new List<DDHeroInfo>(db.Heroes);
         }
     }
 
@@ -3053,6 +4042,19 @@
         if (_sortColumn != col) return "";
         return _sortDesc ? "▼" : "▲";
     }
+
+    // Both panel values are stored as formatted dropdown labels ("Zerum (Summoner)",
+    // "Builder EV (Builder EV) [TDmg]"); trim to the part before " (" for display. Custom
+    // targets keep their star prefix, which usefully marks them as custom.
+    private static string LabelHead(string? label, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(label)) return fallback;
+        int paren = label.IndexOf(" (", StringComparison.Ordinal);
+        return paren > 0 ? label.Substring(0, paren) : label;
+    }
+
+    private string SelectedHeroDisplay => LabelHead(ActivePanel?.SelectedHero, "—");
+    private string SelectedModeDisplay => LabelHead(ActivePanel?.GetRatingMode(), "");
 
     public int ArmorTotalValue = 0;
     public int EventTotalValue = 0;

@@ -484,3 +484,7 @@ $RECYCLE.BIN/
 *.swp
 .uc Files
 .claude
+
+# Local asset-extraction scratch (game files, tooling) - not part of the app
+umodel/
+misc icons/

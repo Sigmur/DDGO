@@ -1,4 +1,4 @@
-:root {
+﻿:root {
     --color-mythical: #0cc2f3;
     --color-transcendent: #f30cf3;
     --color-supreme: #f3f30c;
@@ -325,7 +325,10 @@ table.grid tbody tr:nth-child(even) {
     font-size: 0.85rem;
     font-weight: 500;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    transform: translate(-25%, -100%);
+    /* Centred on the anchor. MainLayout clamps the anchor x against this max-width, so the
+       two values must stay in sync: half of max-width is the clamp margin. */
+    transform: translate(-50%, -100%);
+    max-width: 420px;
     margin-top: -12px;
     white-space: pre-wrap;
     will-change: transform, opacity;
@@ -333,14 +336,16 @@ table.grid tbody tr:nth-child(even) {
 }
 
 @keyframes tooltip-fade {
+    /* Must match .tooltip-box's transform, or the animation overrides it for its duration and
+       the tooltip visibly jumps sideways when the animation ends. */
     from {
         opacity: 0;
-        transform: translate(-25%, -95%);
+        transform: translate(-50%, -95%);
     }
 
     to {
         opacity: 1;
-        transform: translate(-25%, -100%);
+        transform: translate(-50%, -100%);
     }
 }
 
@@ -877,4 +882,25 @@ html[data-theme="dark"] .event-overlay-close:hover {
 
 html[data-theme="dark"] .event-overlay-export:hover {
     background: rgba(255, 255, 255, 0.14);
+}
+
+/* ===== Per-slot lock (dark) ===== */
+/* Scoped .razor.css rules carry a [b-xxxxxxxx] attribute, so these need html + class to
+   outrank them - see the dark mode notes in CLAUDE.md. */
+html[data-theme="dark"] .equip-lock {
+    background: rgba(38, 40, 44, 0.92);
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+html[data-theme="dark"] .equip-lock img {
+    filter: invert(1);
+}
+
+html[data-theme="dark"] .equip-lock--on {
+    background: rgba(232, 165, 42, 0.95);
+    border-color: rgba(255, 214, 138, 0.7);
+}
+
+html[data-theme="dark"] .equip-lock--on img {
+    filter: none;
 }

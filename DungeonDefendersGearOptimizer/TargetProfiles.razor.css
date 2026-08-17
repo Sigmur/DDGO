@@ -1,0 +1,348 @@
+﻿.tp-container {
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+    background: var(--bg-surface);
+    margin: 8px 0;
+}
+
+.tp-header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.tp-caret {
+    color: var(--text-tertiary);
+}
+
+.tp-title {
+    margin: 0;
+    font-size: 15px;
+}
+
+.tp-subtitle {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.tp-count {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.tp-body {
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.tp-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.tp-spacer {
+    flex: 1 1 auto;
+}
+
+.tp-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-default);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.tp-chip-active {
+    border-color: var(--link-color);
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.tp-btn {
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.tp-btn-danger {
+    color: #c0392b;
+    border-color: #c0392b66;
+}
+
+.tp-seed {
+    font: inherit;
+    font-size: 12px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+}
+
+.tp-empty {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    max-width: 70ch;
+    line-height: 1.5;
+}
+
+.tp-row-top {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    margin-bottom: 10px;
+}
+
+.tp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.tp-field input {
+    font: inherit;
+    font-size: 13px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+/* Two inline checkboxes sitting where the other top-row fields put a single input, so the
+   row keeps one baseline. */
+.tp-checks {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 27px;
+}
+
+.tp-checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.tp-checks input {
+    margin: 0;
+    cursor: pointer;
+}
+
+.tp-note {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.tp-note code {
+    font-size: 12px;
+    opacity: 0.9;
+}
+
+/* ---- three-column stat editor ---- */
+.tp-columns {
+    display: grid;
+    /* max-content + justify-content:start so the columns sit together on the left instead of
+       stretching across a 1920 viewport, which left the numbers miles from their labels. */
+    grid-template-columns: repeat(3, max-content);
+    justify-content: start;
+    gap: 10px 32px;
+    align-items: start;
+}
+
+.tp-col-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.tp-stat-row {
+    display: grid;
+    grid-template-columns: 32px 62px 92px 92px 92px;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+}
+
+/* Re-added: these were lost with the old table markup. Without .tp-num the inputs had no
+   width and stretched to fill their grid cell. */
+.tp-num {
+    width: 92px;
+    max-width: 92px;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 13px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.tp-stat-name {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.tp-icon {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    image-rendering: auto;
+}
+
+.tp-resist-row {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+/* Resist is per item only - there is no character-wide resist floor - so let its single input
+   span all three numeric columns. */
+.tp-resist-row .tp-num-wide {
+    grid-column: 3 / span 3;
+}
+
+.tp-resist-note {
+    grid-column: 1 / -1;
+    font-size: 11px;
+    color: var(--text-muted);
+    padding-left: 40px;
+}
+
+.tp-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.tp-btn-primary {
+    border-color: var(--link-color);
+    color: var(--link-color);
+    font-weight: 600;
+}
+
+.tp-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.tp-dirty {
+    font-size: 11px;
+    color: #c87f0a;
+    border: 1px solid #c87f0a66;
+    border-radius: 999px;
+    padding: 1px 8px;
+}
+
+.tp-legend {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 0 0 2px 0;
+}
+
+/* ---- icon picker ---- */
+.tp-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 30px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    cursor: pointer;
+}
+
+.tp-icon-btn-open {
+    border-color: var(--link-color);
+}
+
+.tp-icon-none {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.tp-picker {
+    margin: 10px 0 12px;
+    padding: 10px;
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+    background: var(--bg-surface);
+    /* Eleven groups now: without a cap the open picker pushed the stat editor off screen. */
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.tp-picker-group + .tp-picker-group {
+    margin-top: 10px;
+}
+
+.tp-picker-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    margin-bottom: 4px;
+}
+
+.tp-picker-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.tp-picker-cell {
+    width: 40px;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+}
+
+.tp-picker-cell:hover {
+    border-color: var(--border-strong);
+}
+
+.tp-picker-cell-active {
+    border-color: var(--link-color);
+    background: var(--accent-check);
+}
+
+.tp-picker-cell img {
+    max-width: 32px;
+    max-height: 32px;
+    object-fit: contain;
+}

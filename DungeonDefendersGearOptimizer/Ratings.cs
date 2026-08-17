@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Components.Web.Virtualization;
+﻿using Microsoft.AspNetCore.Components.Web.Virtualization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -353,17 +353,32 @@ namespace DDUP
 
 		//}
 
-		// always measure CV first to also get the BestRatings populated
-		public static (int, string) GetBestValue(bool measureCV, ItemViewRow vr)
+		// Scores the row under every rating mode into CachedRatings/CachedSides.
+		//
+		// Split out of GetBestValue, which used to run this loop on every call and *append*
+		// to the lists. The loader calls GetBestValue twice per item (once for CV, once for
+		// the relative value), so every item paid for 28 EvalRatingAndUpgrades calls when
+		// only the first 14 were ever read - the second pass indexes CachedRatings[i] for
+		// i < RatingModes.Count and so always saw the first pass's numbers.
+		//
+		// Clearing first makes this idempotent; the old append could only ever grow.
+		public static void ComputeRatings(ItemViewRow vr)
 		{
-			
-			for (int i = 0; i < Ratings.RatingModes.Count; i++ )
+			vr.CachedRatings.Clear();
+			vr.CachedSides.Clear();
+
+			for (int i = 0; i < Ratings.RatingModes.Count; i++)
 			{
 				(int rating, int sides) = EvalRatingAndUpgrades(vr, RatingModes[i].RatingStatsPriority, RatingModes[i].SidesStatsPriority, RatingModes[i].RequireResists, RatingModes[i].DPSMode == "DPS");
 				vr.CachedRatings.Add(rating);
 				vr.CachedSides.Add(sides);
 			}
-			
+		}
+
+		// Reads CachedRatings; call ComputeRatings first.
+		// always measure CV first to also get the BestRatings populated
+		public static (int, string) GetBestValue(bool measureCV, ItemViewRow vr)
+		{
 			string category = vr.Type;
 			if (vr.IsArmor && !vr.IsEvent)
 			{
@@ -518,6 +533,268 @@ namespace DDUP
 		
 
 
+		// ================= Custom weighted targets =================
+		// A per-hero scoring target: a weight for each DDStat (1..10) plus hard requirements.
+		// Weights generalise the preset RatingStatsPriority lists - an ordered priority list is
+		// just descending weights - so scoring stays a linear function of the upgraded stats.
+		// That matters: because every upgrade level adds exactly +1 to one stat and each stat has
+		// the same cap (MaxStat), spending levels on the highest-weight unmaxed stat is provably
+		// optimal for a linear objective, so the greedy allocation below is not a heuristic.
+		public sealed class CustomTarget
+		{
+			public string Name = "";
+			public double[] Weights = new double[11];
+
+			// Per-item floor: an item that cannot reach this on its own fails and scores 0.
+			public int[] Minimums = new int[11];
+
+			// Per-character floor: the equipped set as a whole must reach this, hero base stats
+			// included. Nothing to do with whether an individual item is any good - it exists for
+			// stats like Hero Speed and Cast Rate that no build weights, but below which the hero
+			// is unplayable. Enforced by Equip Best as a repair pass, not by the item scorer.
+			public int[] CharacterMinimums = new int[11];
+
+			public int MinResist = 0;
+
+			// Score as if gear is only ever upgraded this far, rather than to its max level.
+			// 0 keeps the original behaviour (spend the item's whole remaining level range).
+			public int ExpectedLevel = 0;
+
+			// Path to the icon shown beside this target in the hero dropdowns.
+			public string Icon = "";
+
+			// Whether Equip Best may choose the hero's weapon / pet for this target. Off by
+			// default because neither is scored on its damage data, so the pick is only
+			// meaningful once the grid has been filtered to the candidates you actually want -
+			// which a builder target typically has no use for, and a DPS target always does.
+			public bool EquipBestWeapons = false;
+			public bool EquipBestPets = false;
+
+			public bool HasAnyWeight()
+			{
+				for (int i = 1; i < 11; i++)
+					if (Weights[i] > 0) return true;
+				return false;
+			}
+
+			// Short label for the dropdown, e.g. "TDmg x2 > TRate".
+			public string Summary()
+			{
+				var parts = new List<string>();
+				foreach (var i in Enumerable.Range(1, 10)
+										   .Where(i => Weights[i] > 0)
+										   .OrderByDescending(i => Weights[i]))
+				{
+					string abbr = StatAbbreviation((DDStat)i);
+					parts.Add(Math.Abs(Weights[i] - 1.0) < 0.001 ? abbr : $"{abbr} x{Weights[i]:0.##}");
+				}
+				if (parts.Count == 0) return "no weights set";
+				string text = string.Join(" &gt; ", parts.Take(4));
+				return ExpectedLevel > 0 ? $"{text} @{ExpectedLevel}" : text;
+			}
+		}
+
+		public static string StatAbbreviation(DDStat s) => s switch
+		{
+			DDStat.TowerHealth => "THP",
+			DDStat.TowerDamage => "TDmg",
+			DDStat.TowerRange => "TRange",
+			DDStat.TowerRate => "TRate",
+			DDStat.HeroHealth => "HHP",
+			DDStat.HeroDamage => "HDmg",
+			DDStat.HeroSpeed => "HSpd",
+			DDStat.HeroCastRate => "HRate",
+			DDStat.HeroAbility1 => "Ab1",
+			DDStat.HeroAbility2 => "Ab2",
+			_ => s.ToString()
+		};
+
+		// Seed a custom target from a preset, so editing starts from something sensible:
+		// primary stats descend 3,2,1..., secondary stats all get 0.5.
+		public static CustomTarget FromPreset(RatingModeInfo info, string name)
+		{
+			var t = new CustomTarget { Name = name };
+			double w = Math.Max(1.0, info.RatingStatsPriority.Count);
+			foreach (var s in info.RatingStatsPriority)
+			{
+				t.Weights[(int)s] = w;
+				w -= 1.0;
+			}
+			foreach (var s in info.SidesStatsPriority)
+				if (t.Weights[(int)s] == 0) t.Weights[(int)s] = 0.5;
+
+			return t;
+		}
+
+		// Returns (rating, sides). On a failed requirement the score is moved into `sides` and the
+		// rating is zeroed, matching how EvalRatingAndUpgrades treats broken resists - the item
+		// stays visible and sortable but never wins Equip Best.
+		// Marks a custom target in the rating-mode dropdown labels.
+		public const string CustomModePrefix = "★ ";
+
+		// Resolves a formatted dropdown label to either a preset or a custom target.
+		public static (RatingModeInfo? preset, CustomTarget? custom) ResolveMode(
+			string? label, IEnumerable<CustomTarget> targets)
+		{
+			if (string.IsNullOrWhiteSpace(label))
+				return (null, null);
+
+			if (label.StartsWith(CustomModePrefix, StringComparison.Ordinal))
+			{
+				string rest = label.Substring(CustomModePrefix.Length);
+				int close = rest.IndexOf(" (", StringComparison.Ordinal);
+				string name = close > 0 ? rest.Substring(0, close) : rest;
+				return (null, targets.FirstOrDefault(t => t.Name == name));
+			}
+
+			return (RatingModes.FirstOrDefault(v => label.StartsWith(v.Name, StringComparison.Ordinal)), null);
+		}
+
+		// Scores an item WITHOUT leaving the evaluator's working state on it.
+		// Both evaluators write their simulated upgrades back into the row (UpgradedStats,
+		// UpgradedResists, BrokenResists...) because the grid displays those. Panels scoring the
+		// same shared rows against their own modes would therefore corrupt what the grid and the
+		// other panels show, so snapshot and restore around the call.
+		public static (int rating, int sides) EvalPreserving(
+			ItemViewRow vr, RatingModeInfo? preset, CustomTarget? custom, bool dpsMode)
+		{
+			if (preset is null && custom is null)
+				return (vr.Rating, vr.Sides);
+
+			var savedStats = (int[])vr.UpgradedStats.Clone();
+			var savedResists = (int[])vr.UpgradedResists.Clone();
+			bool savedBroken = vr.BrokenResists;
+			bool savedFails = vr.FailsRequirements;
+			int savedResistUpgrades = vr.UpgradesRequiredForResists;
+			int savedWeaponLevels = vr.UpgradesLeftForWeaponStats;
+
+			try
+			{
+				return custom is not null
+					? EvalWeightedTarget(vr, custom, dpsMode)
+					: EvalRatingAndUpgrades(vr, preset!.RatingStatsPriority, preset.SidesStatsPriority,
+											preset.RequireResists, dpsMode);
+			}
+			finally
+			{
+				Array.Copy(savedStats, vr.UpgradedStats, savedStats.Length);
+				Array.Copy(savedResists, vr.UpgradedResists, savedResists.Length);
+				vr.BrokenResists = savedBroken;
+				vr.FailsRequirements = savedFails;
+				vr.UpgradesRequiredForResists = savedResistUpgrades;
+				vr.UpgradesLeftForWeaponStats = savedWeaponLevels;
+			}
+		}
+
+		public static (int, int) EvalWeightedTarget(ItemViewRow vr, CustomTarget t, bool bUpgradeWeaponStats)
+		{
+			// Budget upgrades against the level the user actually expects to reach, not the
+			// item's ceiling. Items already at or past it get nothing more to spend.
+			int effectiveMaxLevel = (t.ExpectedLevel > 0)
+				? Math.Min(vr.MaxLevel, t.ExpectedLevel)
+				: vr.MaxLevel;
+
+			int levelsLeft = Math.Max(0, effectiveMaxLevel - vr.Level);
+
+			for (int i = 0; i < 4; i++)
+				vr.UpgradedResists[i] = vr.Resists[i];
+			for (int i = 1; i < 11; i++)
+				vr.UpgradedStats[i] = vr.Stats[i];
+
+			vr.UpgradesRequiredForResists = 0;
+			vr.BrokenResists = false;
+			vr.FailsRequirements = false;
+
+			// ---- requirement: minimum resistance (armour only) ----
+			if (t.MinResist > 0 && vr.IsArmor)
+			{
+				bool quadResists = vr.Resists[0] != 0 && vr.Resists[1] != 0
+								&& vr.Resists[2] != 0 && vr.Resists[3] != 0;
+
+				int target = Math.Min(t.MinResist, vr.ResistanceTarget);
+				int required = GetUpgradesRequired(target, vr.Resists[0], vr.Resists[1], vr.Resists[2], vr.Resists[3]);
+
+				int overcappedUpgradesLeft = effectiveMaxLevel / 10 - vr.Level / 10;
+				int overcappedUpgradesNeeded =
+					Math.Max(0, target - ((vr.Resists[0] < 23) ? 23 : vr.Resists[0])) +
+					Math.Max(0, target - ((vr.Resists[1] < 23) ? 23 : vr.Resists[1])) +
+					Math.Max(0, target - ((vr.Resists[2] < 23) ? 23 : vr.Resists[2])) +
+					Math.Max(0, target - ((vr.Resists[3] < 23) ? 23 : vr.Resists[3]));
+
+				if (quadResists && overcappedUpgradesLeft >= overcappedUpgradesNeeded && levelsLeft >= required)
+				{
+					levelsLeft -= required;
+					for (int i = 0; i < 4; i++)
+						vr.UpgradedResists[i] = Math.Max(vr.UpgradedResists[i], target);
+					vr.UpgradesRequiredForResists = required;
+				}
+				else
+				{
+					vr.UpgradesRequiredForResists = -1;
+					vr.BrokenResists = true;
+					vr.FailsRequirements = true;
+				}
+			}
+
+			if (bUpgradeWeaponStats && ((vr.Type == "Weapon") || (vr.Type == "Pet")))
+			{
+				vr.UpgradesLeftForWeaponStats = levelsLeft;
+				levelsLeft = 0;
+			}
+			else
+				vr.UpgradesLeftForWeaponStats = 0;
+
+			// ---- phase 1: buy the minimums first, whatever they cost ----
+			// Done before the weighted spend because a requirement is not negotiable: a low-weight
+			// stat with a minimum still has to reach it before anything else gets upgraded.
+			for (int i = 1; i < 11; i++)
+			{
+				int min = t.Minimums[i];
+				if (min <= 0) continue;
+
+				// A stat the item does not roll at all can never be upgraded onto it.
+				if (vr.Stats[i] == 0) { vr.FailsRequirements = true; continue; }
+
+				int deficit = min - vr.UpgradedStats[i];
+				if (deficit > 0)
+				{
+					int room = vr.MaxStat - vr.UpgradedStats[i];
+					int invest = Math.Max(0, Math.Min(Math.Min(deficit, room), levelsLeft));
+					vr.UpgradedStats[i] += invest;
+					levelsLeft -= invest;
+				}
+
+				if (vr.UpgradedStats[i] < min)
+					vr.FailsRequirements = true;
+			}
+
+			// ---- phase 2: spend what is left, highest weight first ----
+			foreach (int i in Enumerable.Range(1, 10)
+										.Where(i => t.Weights[i] > 0 && vr.Stats[i] != 0)
+										.OrderByDescending(i => t.Weights[i]))
+			{
+				int room = vr.MaxStat - vr.UpgradedStats[i];
+				int invest = Math.Max(0, Math.Min(room, levelsLeft));
+				vr.UpgradedStats[i] += invest;
+				levelsLeft -= invest;
+			}
+
+			double score = 0;
+			for (int i = 1; i < 11; i++)
+			{
+				if (t.Weights[i] <= 0 || vr.Stats[i] == 0) continue;
+				score += t.Weights[i] * Math.Ceiling((double)vr.UpgradedStats[i] * vr.SetBonus);
+			}
+
+			int rating = (int)Math.Round(score);
+
+			// Requirements unmet: keep the number visible as "sides" but score it out of contention.
+			if (vr.FailsRequirements)
+				return (0, rating);
+
+			return (rating, 0);
+		}
+
 		public static (int, int) EvalRatingAndUpgrades(ItemViewRow vr, List<DDStat> RatingStatsPriority, List<DDStat> SidesStatsPriority, bool bRequireResists, bool bUpgradeWeaponStats)
 		{
 			int rating = 0;
@@ -612,6 +889,29 @@ namespace DDUP
 			23, 23, 22, 21, 20, 19, 18, 17, 16, 15,  // 0 to 9
 			14, 13, 12, 11, 10, 9, 9, 8, 8, 7, // 10 to 19
 			7, 6, 5, 6, 5, 4, 3, 2, 1, 0, -1, -2}; // 20 to 31
+
+		// Hero level needed to equip each gated quality tier. Names must match the quality
+		// strings produced by the save parser (DDDatabase's qualityList) exactly - "Mythic"
+		// was previously written as "Mythical" here, so that tier was never actually gated.
+		public static readonly (string Quality, int MinHeroLevel)[] QualityLevelGates =
+		{
+			("Godly", 60), ("Mythic", 74), ("Trans", 78), ("Supreme", 83),
+			("Ult90", 90), ("Ult93", 93), ("Ult+", 100), ("Ult++", 100)
+		};
+
+		public static bool IsQualityAllowedForLevel(string quality, int heroLevel)
+		{
+			foreach (var gate in QualityLevelGates)
+				if (string.Equals(quality, gate.Quality, StringComparison.OrdinalIgnoreCase))
+					return heroLevel >= gate.MinHeroLevel;
+
+			return true; // ungated tier
+		}
+
+		public static List<string> ExcludedQualitiesForLevel(int heroLevel) =>
+			QualityLevelGates.Where(g => heroLevel < g.MinHeroLevel)
+							 .Select(g => g.Quality)
+							 .ToList();
 
 		public static int GetUpgradesRequired(int tgt, int g, int p, int f, int l)
 		{

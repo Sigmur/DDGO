@@ -35,14 +35,6 @@
         return true;
     }
 
-    function setImageSrc(img, url) {
-        return new Promise(res => {
-            img.onload = () => res();
-            img.onerror = () => res();
-            img.src = url;
-        });
-    }
-
     function get(el, name) {
         const v = el.getAttribute(name);
         return (v === null || v === "") ? null : v;
@@ -157,9 +149,12 @@
 
         ignoreMutations = true;
         try {
-            for (const imgEl of icons) {
-                await new Promise(r => setTimeout(r, 0));
+            // Yield on a time budget rather than once per icon. The old loop awaited a
+            // setTimeout(0) before even checking the cache, so a fully-cached pass over N
+            // icons cost N clamped macrotasks (~4ms each once nested).
+            let sliceStart = performance.now();
 
+            for (const imgEl of icons) {
                 const size = int(get(imgEl, "data-size")) || imgEl.width || 20;
                 const l1 = layer(imgEl, "l1");
                 const l2 = layer(imgEl, "l2");
@@ -176,7 +171,14 @@
                 }
 
                 imgEl.dataset.iconKey = key;
-                await setImageSrc(imgEl, url);
+                // Assign directly: awaiting each image's load event was a second per-icon
+                // round trip, and the browser paints the blob URL soon enough on its own.
+                imgEl.src = url;
+
+                if (performance.now() - sliceStart > 8) {
+                    await new Promise(r => requestAnimationFrame(r));
+                    sliceStart = performance.now();
+                }
             }
         } finally {
             ignoreMutations = false;
@@ -232,10 +234,11 @@
         scheduleRender();
 
         mo = new MutationObserver((mutations) => {
-            if (ignoreMutations) return;
+            // We only ever write `src` and `data-icon-key`, and neither is observed, so a
+            // mutation seen mid-render came from elsewhere: queue one more pass instead of
+            // dropping it. The follow-up pass is all cache hits, so it converges.
+            if (ignoreMutations) { rerun = true; return; }
 
-            // Optional: only react if something relevant changed
-            // (e.g. nodes added/removed or your layer attrs changed)
             scheduleRender();
         });
 
@@ -244,7 +247,6 @@
             childList: true,
             attributes: true,
             attributeFilter: [
-                "class",
                 "data-size",
                 "data-l1x", "data-l1y",
                 "data-l2x", "data-l2y", "data-l2t",
@@ -260,5 +262,8 @@
     }
 
 
-    return { init, renderAllCached, clearCache, startAutoRender, stopAutoRender  };
+    // `refresh` rather than `renderAllCached`: callers get the coalescing scheduler, so
+    // overlapping requests collapse into one pass instead of interleaving their rAF waits
+    // over the same icons. renderAllCached stays internal for that reason.
+    return { init, refresh: scheduleRender, clearCache, startAutoRender, stopAutoRender };
 })();

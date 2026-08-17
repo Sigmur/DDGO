@@ -10,12 +10,23 @@
 
 @if (_isVisible)
 {
-    <div class="tooltip-box" style="top:@($"{_y}px"); left:@($"{_x}px");">
+    @* left is clamped in CSS, not C#: clamp() measures the real viewport at paint time, so it
+       cannot go stale the way a windowWidth captured during the mouseover event can, and it
+       self-corrects on resize. 218px = half of .tooltip-box max-width (420) + an 8px margin. *@
+    <div class="tooltip-box"
+         style="top:@(Px(_y)); left:clamp(218px, @(Px(_x)), calc(100vw - 218px));">
         @_text
     </div>
 }
 
 @code {
+    // CSS numbers must always use '.' as the decimal separator. Blazor WebAssembly picks up the
+    // browser's culture, so interpolating a double directly emits "1075,5px" under fr-FR and
+    // similar locales - invalid CSS, so the whole declaration is dropped and the tooltip falls
+    // back to its static position at the far left of the page.
+    private static string Px(double v) =>
+        v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "px";
+
     private bool _isVisible;
     private MarkupString _text = default;
     private double _x, _y;
@@ -50,9 +61,7 @@
             _text = new MarkupString(text);
             _x = x + dx;
             _y = y + dy;
-            _isVisible = true;            
-            if (_x < 100) _x = 100;
-            if (_x > _windowWidth - 300) _x = _windowWidth - 300;            
+            _isVisible = true;
             StateHasChanged();
         });
     }

@@ -118,6 +118,11 @@ namespace DDUP
 		public double CachedY { get; set; }
 		public double CachedHeight { get; set; }
 
+		// Position in the filtered, sorted grid, or -1 when the row is filtered out.
+		// The grid is virtualized, so an off-screen row has no DOM node to measure; this
+		// is what lets the equipped-row highlights be placed arithmetically instead.
+		public int VisibleIndex { get; set; } = -1;
+
 		public string GeneratedName { get; set; }
 
 		public string CachedNameTooltip = "";
@@ -143,6 +148,8 @@ namespace DDUP
 		
 		public int UpgradesRequiredForResists { get; set; }
 		public bool BrokenResists = false;
+		// Set when a custom target's minimum-stat / minimum-resist requirements cannot be met.
+		public bool FailsRequirements = false;
 
 		string ResistLine(string img, string alt, int value)
 		{

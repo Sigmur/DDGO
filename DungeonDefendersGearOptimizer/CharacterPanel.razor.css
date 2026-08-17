@@ -137,6 +137,18 @@
     z-index: 5;                      
 }
 
+/* Slots the last Equip Best changed. This sits on the game-art background rather than on a
+   themed surface, so it carries its own contrast instead of a theme token - and green, to stay
+   clear of the gold/blue the item grid already uses for panel ownership. */
+.equip--changed {
+    background: rgba(64, 214, 122, 0.16);
+    box-shadow: 0 0 0 2px rgba(64, 214, 122, 0.95), 0 0 12px 3px rgba(64, 214, 122, 0.5);
+}
+
+.equip--changed:hover {
+    background: rgba(64, 214, 122, 0.26);
+}
+
 .equip--small { --equip-size: 48px; }
 .equip--big   { --equip-size: 72px; }
 
@@ -149,9 +161,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 4px 14px 6px;
-    min-width: 60px;
-    max-width: 60px;
+    padding: 4px 8px 6px;
+    min-width: 92px;
+    max-width: 92px;
     background: rgba(0,0,0,0.85);
     border-width: 2px;
     border-style: solid;
@@ -161,22 +173,23 @@
     text-align: center;    
 }
 
-.tag-rating {
-    font-size: 24px;
-    font-weight: 500;
-    line-height: 0.9;
-    color: #f4ffff;   
+.tag-name {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: #f4ffff;
+    letter-spacing: 0.01em;
 }
 
-.tag-name {
-    font-size: 11px;
+.tag-rating {
+    font-size: 13px;
     font-weight: 500;
     line-height: 1.0;
     color: #c0ffffc5;
-    letter-spacing: 0.02em;
 }
 
-.tag-rating::after {
+/* Divider follows whichever line sits on top, so it still separates the two. */
+.tag-name::after {
     content: "";
     display: block;
     width: 70%;
@@ -309,4 +322,83 @@
     pointer-events: none;
     z-index: 0;
     color: #f0f0f080;    
+}
+/* Matches .character-level: same weight, size and muted tone, so the two panel captions read
+   as a pair. */
+.equipped-total {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1;
+    padding: 2px 6px;
+    pointer-events: auto;
+    z-index: 0;
+    color: #b0b0b0b0;
+    white-space: nowrap;
+}
+
+/* ===== Per-slot lock ===== */
+
+/* Invisible until you hover the slot, so ten padlocks don't compete with the gear art.
+   Once locked it stays lit at all times - that state has to be readable at a glance. */
+.equip-lock {
+    position: absolute;
+    left: -7px;
+    top: -7px;
+    width: 22px;
+    height: 22px;
+    padding: 2px;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(0,0,0,0.35);
+    border-radius: 50%;
+    background: rgba(250,250,250,0.92);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: auto;
+    transition: opacity 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.equip-lock img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    opacity: 0.55;
+}
+
+.equip:hover .equip-lock {
+    opacity: 0.85;
+}
+
+.equip-lock:hover {
+    opacity: 1;
+    transform: scale(1.15);
+    box-shadow: 0 0 0 2px rgba(232, 165, 42, 0.85);
+}
+
+.equip-lock:hover img {
+    opacity: 1;
+}
+
+/* Locked: always visible, amber, and the slot itself picks up a ring so the state reads
+   from across the panel without hovering each slot in turn. */
+.equip-lock--on {
+    opacity: 1;
+    background: rgba(232, 165, 42, 0.95);
+    border-color: rgba(120, 80, 0, 0.6);
+}
+
+.equip-lock--on img {
+    opacity: 1;
+}
+
+.equip--locked {
+    background: rgba(232, 165, 42, 0.14);
+    box-shadow: 0 0 0 2px rgba(232, 165, 42, 0.9), 0 0 10px 2px rgba(232, 165, 42, 0.4);
+}
+
+.equip--locked:hover {
+    background: rgba(232, 165, 42, 0.24);
 }

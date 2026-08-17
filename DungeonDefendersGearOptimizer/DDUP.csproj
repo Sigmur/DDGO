@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <!-- The app has no culture-dependent formatting (every format call already passes
+         InvariantCulture explicitly), so the ICU database is dead weight: it is the single
+         largest non-runtime download at ~1.1 MB, fetched again on every hard refresh. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="wwwroot\gridObservers.js" />
+    <None Include="wwwroot\gridVirtualizer.js" />
   </ItemGroup>
 
 

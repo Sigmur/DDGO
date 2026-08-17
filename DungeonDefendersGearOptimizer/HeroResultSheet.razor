@@ -1,4 +1,4 @@
-@using DDUP
+﻿@using DDUP
 @using System.Text.RegularExpressions
 @inject IJSRuntime JS
 
@@ -79,11 +79,6 @@
     protected override void OnParametersSet()
     {
         ComputeStats();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        await JS.InvokeVoidAsync("atlasIcons.renderAllCached");
     }
 
     // ========== Hover ==========

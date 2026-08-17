@@ -1,4 +1,4 @@
-@using DDUP
+﻿@using DDUP
 @inject IJSRuntime JS
 
 <div class="mho-container">
@@ -449,17 +449,8 @@
         return best;
     }
 
-    private static HashSet<string> GetExcludedQualities(int heroLevel)
-    {
-        var excluded = new HashSet<string>();
-        if (heroLevel < 60) excluded.Add("Godly");
-        if (heroLevel < 74) excluded.Add("Mythical");
-        if (heroLevel < 78) excluded.Add("Trans");
-        if (heroLevel < 83) excluded.Add("Supreme");
-        if (heroLevel < 90) excluded.Add("Ult90");
-        if (heroLevel < 93) excluded.Add("Ult93");
-        if (heroLevel < 100) excluded.Add("Ult+");
-        if (heroLevel < 100) excluded.Add("Ult++");
-        return excluded;
-    }
+    // Delegates to the shared gate table so this cannot drift from Equip Best. The old inline
+    // copy spelled the Mythic tier "Mythical", which never matched a real quality string.
+    private static HashSet<string> GetExcludedQualities(int heroLevel) =>
+        Ratings.ExcludedQualitiesForLevel(heroLevel).ToHashSet();
 }
