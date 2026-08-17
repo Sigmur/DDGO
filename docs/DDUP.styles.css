@@ -138,6 +138,18 @@
     z-index: 5;                      
 }
 
+/* Slots the last Equip Best changed. This sits on the game-art background rather than on a
+   themed surface, so it carries its own contrast instead of a theme token - and green, to stay
+   clear of the gold/blue the item grid already uses for panel ownership. */
+.equip--changed[b-qo4i33znsx] {
+    background: rgba(64, 214, 122, 0.16);
+    box-shadow: 0 0 0 2px rgba(64, 214, 122, 0.95), 0 0 12px 3px rgba(64, 214, 122, 0.5);
+}
+
+.equip--changed:hover[b-qo4i33znsx] {
+    background: rgba(64, 214, 122, 0.26);
+}
+
 .equip--small[b-qo4i33znsx] { --equip-size: 48px; }
 .equip--big[b-qo4i33znsx]   { --equip-size: 72px; }
 
@@ -150,9 +162,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 4px 14px 6px;
-    min-width: 60px;
-    max-width: 60px;
+    padding: 4px 8px 6px;
+    min-width: 92px;
+    max-width: 92px;
     background: rgba(0,0,0,0.85);
     border-width: 2px;
     border-style: solid;
@@ -162,22 +174,23 @@
     text-align: center;    
 }
 
-.tag-rating[b-qo4i33znsx] {
-    font-size: 24px;
-    font-weight: 500;
-    line-height: 0.9;
-    color: #f4ffff;   
+.tag-name[b-qo4i33znsx] {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: #f4ffff;
+    letter-spacing: 0.01em;
 }
 
-.tag-name[b-qo4i33znsx] {
-    font-size: 11px;
+.tag-rating[b-qo4i33znsx] {
+    font-size: 13px;
     font-weight: 500;
     line-height: 1.0;
     color: #c0ffffc5;
-    letter-spacing: 0.02em;
 }
 
-.tag-rating[b-qo4i33znsx]::after {
+/* Divider follows whichever line sits on top, so it still separates the two. */
+.tag-name[b-qo4i33znsx]::after {
     content: "";
     display: block;
     width: 70%;
@@ -310,6 +323,85 @@
     pointer-events: none;
     z-index: 0;
     color: #f0f0f080;    
+}
+/* Matches .character-level: same weight, size and muted tone, so the two panel captions read
+   as a pair. */
+.equipped-total[b-qo4i33znsx] {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1;
+    padding: 2px 6px;
+    pointer-events: auto;
+    z-index: 0;
+    color: #b0b0b0b0;
+    white-space: nowrap;
+}
+
+/* ===== Per-slot lock ===== */
+
+/* Invisible until you hover the slot, so ten padlocks don't compete with the gear art.
+   Once locked it stays lit at all times - that state has to be readable at a glance. */
+.equip-lock[b-qo4i33znsx] {
+    position: absolute;
+    left: -7px;
+    top: -7px;
+    width: 22px;
+    height: 22px;
+    padding: 2px;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(0,0,0,0.35);
+    border-radius: 50%;
+    background: rgba(250,250,250,0.92);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: auto;
+    transition: opacity 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.equip-lock img[b-qo4i33znsx] {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    opacity: 0.55;
+}
+
+.equip:hover .equip-lock[b-qo4i33znsx] {
+    opacity: 0.85;
+}
+
+.equip-lock:hover[b-qo4i33znsx] {
+    opacity: 1;
+    transform: scale(1.15);
+    box-shadow: 0 0 0 2px rgba(232, 165, 42, 0.85);
+}
+
+.equip-lock:hover img[b-qo4i33znsx] {
+    opacity: 1;
+}
+
+/* Locked: always visible, amber, and the slot itself picks up a ring so the state reads
+   from across the panel without hovering each slot in turn. */
+.equip-lock--on[b-qo4i33znsx] {
+    opacity: 1;
+    background: rgba(232, 165, 42, 0.95);
+    border-color: rgba(120, 80, 0, 0.6);
+}
+
+.equip-lock--on img[b-qo4i33znsx] {
+    opacity: 1;
+}
+
+.equip--locked[b-qo4i33znsx] {
+    background: rgba(232, 165, 42, 0.14);
+    box-shadow: 0 0 0 2px rgba(232, 165, 42, 0.9), 0 0 10px 2px rgba(232, 165, 42, 0.4);
+}
+
+.equip--locked:hover[b-qo4i33znsx] {
+    background: rgba(232, 165, 42, 0.24);
 }
 /* /FilterChips.razor.rz.scp.css */
 /* =========================
@@ -2280,9 +2372,9 @@ th.dps-type-cell .th-center[b-yrayc6w7vb] {
 
 .top-pane[b-yrayc6w7vb] {
     display: grid;
-    grid-template-columns: 1fr 550px; /* left capped, right fixed */
+    grid-template-columns: 1fr 550px; /* title left, load panel right */
     gap: 12px;
-    align-items: start;
+    align-items: center; /* vertically centre the title against the load card */
 }
 
 .left-pane[b-yrayc6w7vb] {
@@ -2394,8 +2486,16 @@ th.dps-type-cell .th-center[b-yrayc6w7vb] {
     margin-bottom: 4px;
 }
 
-.hidden-row[b-yrayc6w7vb] {
-    display: none;
+/* Stand-ins for the rows outside the rendered window. They only need to occupy the
+   right amount of vertical space, so strip everything that makes a row look like one. */
+.v-spacer[b-yrayc6w7vb],
+.v-spacer td[b-yrayc6w7vb] {
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: none;
+    line-height: 0;
+    font-size: 0;
 }
 
 .build[b-yrayc6w7vb] {
@@ -3632,8 +3732,18 @@ live-btn[b-yrayc6w7vb] {
     right: 0;
     pointer-events: none;
     will-change: transform, height;
-    background: linear-gradient( to bottom, rgba(255, 215, 0, 0.55) 0%, rgba(255, 200, 0, 0.25) 45%, rgba(255, 180, 0, 0.0) 100% );
     z-index: 1;
+}
+
+/* Gold: equipped on the hero you have selected. */
+.row-highlight-active[b-yrayc6w7vb] {
+    background: linear-gradient( to bottom, rgba(255, 215, 0, 0.55) 0%, rgba(255, 200, 0, 0.25) 45%, rgba(255, 180, 0, 0.0) 100% );
+}
+
+/* Cool slate, and weaker: equipped on some other open hero. Different hue rather than just a
+   lower opacity, so the two are told apart at a glance instead of by brightness. */
+.row-highlight-other[b-yrayc6w7vb] {
+    background: linear-gradient( to bottom, rgba(110, 170, 255, 0.34) 0%, rgba(110, 170, 255, 0.15) 45%, rgba(110, 170, 255, 0.0) 100% );
 }
 
 .overlay-layer[b-yrayc6w7vb] {
@@ -3998,6 +4108,137 @@ table.grid.compact-table td.cell-name[b-yrayc6w7vb]
         --gridAutoZoom: 0.76;
     }
 }
+/* ---- Startup restore feedback ---- */
+/* Shown in place of the drop zone while a previously loaded .dun file is re-read. */
+.dz2-card-restoring[b-yrayc6w7vb] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 220px;
+}
+
+.dz2-restore-spinner[b-yrayc6w7vb] {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 3px solid var(--border-default);
+    border-top-color: var(--text-secondary);
+    animation: dz2-restore-spin-b-yrayc6w7vb 0.9s linear infinite;
+}
+
+@keyframes dz2-restore-spin-b-yrayc6w7vb {
+    to { transform: rotate(360deg); }
+}
+
+.dz2-restore-title[b-yrayc6w7vb] {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.dz2-restore-status[b-yrayc6w7vb] {
+    font-size: 0.9em;
+    color: var(--text-tertiary);
+    min-height: 1.2em;
+}
+
+/* Respect reduced-motion: keep the indicator, drop the rotation. */
+@media (prefers-reduced-motion: reduce) {
+    .dz2-restore-spinner[b-yrayc6w7vb] {
+        animation: none;
+        border-top-color: var(--border-default);
+        opacity: 0.6;
+    }
+}
+
+
+/* ---- Page footer: credits + quick links ---- */
+/* Was a tall right-hand aside that pushed the grid down; now a wide, thin strip at the
+   bottom of the page so vertical space goes to the item grid instead. */
+.site-footer[b-yrayc6w7vb] {
+    margin-top: 18px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border-default);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 18px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.footer-credits[b-yrayc6w7vb] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+}
+
+.footer-sep[b-yrayc6w7vb] {
+    opacity: 0.45;
+}
+
+/* Reset the vertical bullet list into a single inline row. */
+.link-list.footer-links[b-yrayc6w7vb] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+}
+
+.link-list.footer-links li[b-yrayc6w7vb] {
+    margin: 0;
+}
+
+@media (max-width: 1100px) {
+    .site-footer[b-yrayc6w7vb] {
+        justify-content: flex-start;
+    }
+}
+
+/* Measured to work out the zoom that fits N hero panels across; must stay full width and
+   unzoomed itself. */
+.character-row-wrap[b-yrayc6w7vb] {
+    width: 100%;
+}
+
+.panel-priority[b-yrayc6w7vb] {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.panel-priority input[b-yrayc6w7vb] {
+    width: 44px;
+    font: inherit;
+    font-size: 12px;
+    padding: 1px 4px;
+    border-radius: 5px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+/* Text-valued metric: hero names are far longer than the numbers these cards normally show. */
+.metric-number-text[b-yrayc6w7vb] {
+    font-size: 1.35rem;
+    line-height: 1.2;
+    word-break: break-word;
+}
+
+.metric-subline[b-yrayc6w7vb] {
+    font-size: 1rem;
+    margin-top: 2px;
+}
 /* /RadioSelect.razor.rz.scp.css */
 
 .rs-root[b-l54c52l7n1] {
@@ -4239,4 +4480,353 @@ main.content[b-h2gurlbtpz] {
 	padding: 10px;
 	box-sizing: border-box;
 	max-width: 100%;
+}
+/* /TargetProfiles.razor.rz.scp.css */
+.tp-container[b-zpobkwdyc5] {
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+    background: var(--bg-surface);
+    margin: 8px 0;
+}
+
+.tp-header[b-zpobkwdyc5] {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.tp-caret[b-zpobkwdyc5] {
+    color: var(--text-tertiary);
+}
+
+.tp-title[b-zpobkwdyc5] {
+    margin: 0;
+    font-size: 15px;
+}
+
+.tp-subtitle[b-zpobkwdyc5] {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.tp-count[b-zpobkwdyc5] {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.tp-body[b-zpobkwdyc5] {
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.tp-toolbar[b-zpobkwdyc5] {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.tp-spacer[b-zpobkwdyc5] {
+    flex: 1 1 auto;
+}
+
+.tp-chip[b-zpobkwdyc5] {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-default);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.tp-chip-active[b-zpobkwdyc5] {
+    border-color: var(--link-color);
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.tp-btn[b-zpobkwdyc5] {
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.tp-btn-danger[b-zpobkwdyc5] {
+    color: #c0392b;
+    border-color: #c0392b66;
+}
+
+.tp-seed[b-zpobkwdyc5] {
+    font: inherit;
+    font-size: 12px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+}
+
+.tp-empty[b-zpobkwdyc5] {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    max-width: 70ch;
+    line-height: 1.5;
+}
+
+.tp-row-top[b-zpobkwdyc5] {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    margin-bottom: 10px;
+}
+
+.tp-field[b-zpobkwdyc5] {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.tp-field input[b-zpobkwdyc5] {
+    font: inherit;
+    font-size: 13px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+/* Two inline checkboxes sitting where the other top-row fields put a single input, so the
+   row keeps one baseline. */
+.tp-checks[b-zpobkwdyc5] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 27px;
+}
+
+.tp-checks label[b-zpobkwdyc5] {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.tp-checks input[b-zpobkwdyc5] {
+    margin: 0;
+    cursor: pointer;
+}
+
+.tp-note[b-zpobkwdyc5] {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.tp-note code[b-zpobkwdyc5] {
+    font-size: 12px;
+    opacity: 0.9;
+}
+
+/* ---- three-column stat editor ---- */
+.tp-columns[b-zpobkwdyc5] {
+    display: grid;
+    /* max-content + justify-content:start so the columns sit together on the left instead of
+       stretching across a 1920 viewport, which left the numbers miles from their labels. */
+    grid-template-columns: repeat(3, max-content);
+    justify-content: start;
+    gap: 10px 32px;
+    align-items: start;
+}
+
+.tp-col-title[b-zpobkwdyc5] {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.tp-stat-row[b-zpobkwdyc5] {
+    display: grid;
+    grid-template-columns: 32px 62px 92px 92px 92px;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+}
+
+/* Re-added: these were lost with the old table markup. Without .tp-num the inputs had no
+   width and stretched to fill their grid cell. */
+.tp-num[b-zpobkwdyc5] {
+    width: 92px;
+    max-width: 92px;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 13px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.tp-stat-name[b-zpobkwdyc5] {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.tp-icon[b-zpobkwdyc5] {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    image-rendering: auto;
+}
+
+.tp-resist-row[b-zpobkwdyc5] {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+/* Resist is per item only - there is no character-wide resist floor - so let its single input
+   span all three numeric columns. */
+.tp-resist-row .tp-num-wide[b-zpobkwdyc5] {
+    grid-column: 3 / span 3;
+}
+
+.tp-resist-note[b-zpobkwdyc5] {
+    grid-column: 1 / -1;
+    font-size: 11px;
+    color: var(--text-muted);
+    padding-left: 40px;
+}
+
+.tp-actions[b-zpobkwdyc5] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.tp-btn-primary[b-zpobkwdyc5] {
+    border-color: var(--link-color);
+    color: var(--link-color);
+    font-weight: 600;
+}
+
+.tp-btn:disabled[b-zpobkwdyc5] {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.tp-dirty[b-zpobkwdyc5] {
+    font-size: 11px;
+    color: #c87f0a;
+    border: 1px solid #c87f0a66;
+    border-radius: 999px;
+    padding: 1px 8px;
+}
+
+.tp-legend[b-zpobkwdyc5] {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 0 0 2px 0;
+}
+
+/* ---- icon picker ---- */
+.tp-icon-btn[b-zpobkwdyc5] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 30px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    cursor: pointer;
+}
+
+.tp-icon-btn-open[b-zpobkwdyc5] {
+    border-color: var(--link-color);
+}
+
+.tp-icon-none[b-zpobkwdyc5] {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.tp-picker[b-zpobkwdyc5] {
+    margin: 10px 0 12px;
+    padding: 10px;
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+    background: var(--bg-surface);
+    /* Eleven groups now: without a cap the open picker pushed the stat editor off screen. */
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.tp-picker-group + .tp-picker-group[b-zpobkwdyc5] {
+    margin-top: 10px;
+}
+
+.tp-picker-title[b-zpobkwdyc5] {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    margin-bottom: 4px;
+}
+
+.tp-picker-grid[b-zpobkwdyc5] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.tp-picker-cell[b-zpobkwdyc5] {
+    width: 40px;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+}
+
+.tp-picker-cell:hover[b-zpobkwdyc5] {
+    border-color: var(--border-strong);
+}
+
+.tp-picker-cell-active[b-zpobkwdyc5] {
+    border-color: var(--link-color);
+    background: var(--accent-check);
+}
+
+.tp-picker-cell img[b-zpobkwdyc5] {
+    max-width: 32px;
+    max-height: 32px;
+    object-fit: contain;
 }

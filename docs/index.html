@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
 	<script>
@@ -18,7 +18,7 @@
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<title>Dungeon Defenders Gear Optimizer</title>
-	<base href="/" />
+	<base href="/DDGO/" />
 	<link rel="icon" type="image/x-icon" href="favicon.ico">
 	<link href="css/app.css" rel="stylesheet" />
 	<link href="DDUP.styles.css" rel="stylesheet" />
@@ -33,7 +33,7 @@
 
     <script src="splitter.js"></script>
     <script src="dropzone.js"></script>
-    <script src="gridObservers.js"></script>
+    <script src="gridVirtualizer.js"></script>
     <script src="atlasIconsCached.js"></script>
     <script src="download.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
@@ -219,13 +219,6 @@
 				}
 			}, true);
 		};
-		window.scrollRowIntoView = (key) => {
-			const el = document.querySelector(`[data-key="${key}"]`);
-			if (el) {
-				el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-			}
-		};
-
 		// DunDefPlanner hero import (browser handoff flow).
 		// Submits a top-level form POST with one field named `payload`; DunDefPlanner
 		// stores it, then redirects to its Steam login / import-confirmation page.
