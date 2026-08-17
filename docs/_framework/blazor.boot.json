@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "DDUP",
   "resources": {
-    "hash": "sha256-eCbxQ/AbLkABFDZcOYibrm/r9ixTxJCVPYoXvjfmW44=",
+    "hash": "sha256-/7NPUZ/aWGCpPKozlxGmEEYIRYpiQN1r7sEMzNgmbH4=",
     "jsModuleNative": {
       "dotnet.native.js": "sha256-sn/g61GjVPhViOYQDkq1OMlk0eyS9r2Hi0qgU2o0HIU="
     },
@@ -47,7 +47,7 @@
       "System.Text.RegularExpressions.wasm": "sha256-J1p/ZH6QiYBeCstTXgLbZ6tBna03UN6+826la/B4k4Q=",
       "System.Threading.wasm": "sha256-bMaKahHCWt+EINevgdolWUJK23TFgVlDCio7vyJi01g=",
       "System.Private.CoreLib.wasm": "sha256-D7gOXe8/CbMVE1f1PY1geDiEv6OMUJpoqQP9AH2efjk=",
-      "DDUP.wasm": "sha256-7URpoEU9k+cL8dYQgbmI3j/rCyUDaV21WQQTinvCwV8="
+      "DDUP.wasm": "sha256-HQ+8dywdSJba+vobvxH7qJJehwD0EcLnHn6lawk4rRQ="
     }
   },
   "cacheBootResources": true,
