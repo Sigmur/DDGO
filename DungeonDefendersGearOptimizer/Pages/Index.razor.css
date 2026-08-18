@@ -1856,6 +1856,12 @@ live-btn {
     flex-direction: column;
 }
 
+/* The compact CharacterPanel sizes itself; the slot only has to stop reserving the
+   835px the paper-doll artwork needs. */
+.panel-slot--compact {
+    width: auto;
+}
+
 .panel-active {
     border-color: var(--accent-check);
 }

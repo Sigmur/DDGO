@@ -936,3 +936,20 @@ html[data-theme="dark"] .equip-lock--on {
 html[data-theme="dark"] .equip-lock--on img {
     filter: none;
 }
+
+
+/* ===== Compact hero panel: RadioSelect overrides =====
+   .rs-* elements are rendered by the RadioSelect component, so they carry that
+   component's scope attribute and never CharacterPanel's - a rule in
+   CharacterPanel.razor.css could never match them. The html prefix buys the
+   specificity needed to beat RadioSelect's own scoped rules. */
+html .cp-compact .rs-btn {
+    transform: none;
+    min-height: 26px;
+    padding: 3px 10px;
+    font-size: 13px;
+}
+
+html .cp-compact .rs-btnlabel {
+    max-width: 130px;
+}

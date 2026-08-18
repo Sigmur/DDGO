@@ -1,6 +1,12 @@
 ﻿@using System.Text.RegularExpressions
 @using DDUP
 @using System.Linq
+@if (Compact)
+{
+    @CompactPanel()
+}
+else
+{
 <div class="character-panel">
     
     <img class="hero-stat-bg" src="png/heroItemBG.png" />
@@ -72,9 +78,217 @@
     <div class="item-level" style="position: absolute; left: 325px; top: 500px; ">@ItemLevelString</div>
     <div class="item-location" style="position: absolute; left: 100px; top: 500px; ">@ItemLocationString</div>
 </div>
+}
 
 @inject IJSRuntime JS
 @code {
+
+    // ===== Compact layout =====
+    // Flow-layout alternative to the game-art panel above. Same data, same interactions, but
+    // the stats are packed into a labelled grid and every gear slot owns a fixed-width cell,
+    // so item names sit under their own icon instead of overlapping a neighbour's.
+    [Parameter] public bool Compact { get; set; }
+
+    // Row-major order of the gear grid: the four armour pieces, then weapon, then pet, then
+    // the accessories. Labels only surface on empty slots, as a hint of what belongs there.
+    private static readonly (string Slot, string Label)[] CompactSlots =
+    {
+        ("Helmet", "Helmet"), ("Torso", "Torso"), ("Gauntlet", "Gloves"), ("Boots", "Boots"), ("Weapon", "Weapon"),
+        ("Pet", "Pet"), ("Mask", "Mask"), ("Brooch", "Brooch"), ("Bracers", "Bracers"), ("Extra", "Extra"),
+    };
+
+    private static readonly DDStat[] CompactHeroStats =
+        { DDStat.HeroHealth, DDStat.HeroDamage, DDStat.HeroSpeed, DDStat.HeroCastRate };
+
+    private static readonly DDStat[] CompactAbilityStats =
+        { DDStat.HeroAbility1, DDStat.HeroAbility2 };
+
+    private static readonly DDStat[] CompactTowerStats =
+        { DDStat.TowerHealth, DDStat.TowerDamage, DDStat.TowerRange, DDStat.TowerRate };
+
+    // Same order the artwork panel uses: generic, lightning, poison, fire.
+    private static readonly int[] CompactResists = { 0, 2, 3, 1 };
+
+    private static readonly string[] CompactResistNames = { "Generic", "Fire", "Lightning", "Poison" };
+
+    private RenderFragment CompactPanel() =>
+    @<div class="character-panel cp-compact">
+        <div class="cpc-header">
+            <img class="cpc-heroicon" src="@SelectedHeroIconUrl" alt="" />
+            <div class="cpc-ident">
+                <div class="cpc-selects">
+                    <span data-tooltip="Click to choose hero">
+                        <RadioSelect Items="@HeroChoices"
+                                     Value="@SelectedHero"
+                                     ValueChanged="OnHeroChanged"
+                                     Columns="4"
+                                     Placeholder="Select Hero"
+                                     IconByClass="@HeroIcons"
+                                     DefaultIconUrl="png/empty.png" />
+                    </span>
+                    <span data-tooltip="Click to choose archetype for Ratings">
+                        <RadioSelect Items="@RatingModeItems"
+                                     Value="@SelectedRatingMode"
+                                     ValueChanged="OnRatingModePicked"
+                                     Columns="3"
+                                     Placeholder="Rating Mode"
+                                     IconByClass="@RatingModeIcons"
+                                     DefaultIconUrl="png/empty.png"
+                                     MenuWidth="clamp(360px, 50vw, 400px)" />
+                    </span>
+                </div>
+                <div class="cpc-subline">
+                    <span class="cpc-level">@CharacterString</span>
+                    <span class="cpc-total"
+                          data-tooltip="Combined rating of everything equipped on this panel, scored with this panel's archetype">Total @EquippedTotalRating</span>
+                </div>
+            </div>
+            <div class="cpc-actions">
+                <button type="button" class="btn" @onclick="SelectFromDunClicked" data-tooltip="Wear in-game equipment">Reload</button>
+                <button type="button" class="btn" @onclick="SelectBestClicked" data-tooltip="Wear best armor set and accessories, chosen from filtered item list">Equip Best</button>
+                <button type="button" class="btn" @onclick="ClearClicked" data-tooltip="Remove all equipment">Clear</button>
+            </div>
+        </div>
+
+        <div class="cpc-stats">
+            @CompactStatGroup("Hero", CompactHeroStats)
+            @CompactStatGroup("Ability", CompactAbilityStats)
+            @CompactStatGroup("Tower", CompactTowerStats)
+            @CompactResistGroup()
+        </div>
+
+        <div class="cpc-gear">
+            @foreach (var entry in CompactSlots)
+            {
+                @CompactSlot(entry.Slot, entry.Label)
+            }
+        </div>
+
+        <div class="cpc-footer">
+            @if (HoveredEquipment is not null)
+            {
+                <span class="cpc-foot-name">@HoveredEquipment.Name</span>
+                <span class="cpc-foot-level">@ItemLevelString</span>
+                <span class="cpc-foot-loc">@ItemLocationString</span>
+            }
+        </div>
+    </div>;
+
+    private RenderFragment CompactStatGroup(string label, DDStat[] stats) =>
+    @<div class="cpc-group">
+        <div class="cpc-grouplabel">@label</div>
+        <div class="cpc-groupcells">
+            @foreach (var s in stats)
+            {
+                <div class="cpc-cell" data-tooltip="@DDDatabase.DDStatToLongString(s)">
+                    <img class="cpc-cellicon" src="@GetStatIcon(s)" alt="" />
+                    <span class="cpc-celltext">
+                        <span class="cpc-celllabel">@DDDatabase.DDStatToString(s)</span>
+                        @GetShownStat(s)
+                    </span>
+                </div>
+            }
+        </div>
+    </div>;
+
+    private RenderFragment CompactResistGroup() =>
+    @<div class="cpc-group">
+        <div class="cpc-grouplabel">Resist</div>
+        <div class="cpc-groupcells">
+            @foreach (var r in CompactResists)
+            {
+                <div class="cpc-cell" data-tooltip="@(CompactResistNames[r] + " Resistance")">
+                    <img class="cpc-cellicon" src="@GetResistIcon(r)" alt="" />
+                    <span class="cpc-celltext">
+                        <span class="cpc-celllabel">@CompactResistNames[r]</span>
+                        @GetShownResist(r)
+                    </span>
+                </div>
+            }
+        </div>
+    </div>;
+
+    private HeroTemplateData? SelectedTemplate
+    {
+        get
+        {
+            var template = SelectedHeroInfo?.Template;
+            return template is not null && HeroTemplateData.Map.TryGetValue(template, out var tpl) ? tpl : null;
+        }
+    }
+
+    // The hero's second slot ("Extra") is a shield, weapon or pet depending on the class, and
+    // on most classes it does not exist at all.
+    private string ExtraSlotType => SelectedTemplate?.ExtraType ?? "None";
+
+    // Which weapon families the class can hold, "|"-separated. "None" means the class fights
+    // without a weapon at all - the Summoner.
+    private string WeaponSlotType => SelectedTemplate?.WeaponType ?? "None";
+
+    // Slots the selected class simply does not have. Kept as a switch so another one drops in
+    // cleanly; the two rules here mirror what ResolveTargetSlot in Index.razor enforces, so
+    // the overlay can never disagree with whether an equip is actually accepted.
+    private bool IsSlotUsable(string slot) => slot switch
+    {
+        "Extra"  => ExtraSlotType != "None",
+        "Weapon" => WeaponSlotType != "None",
+        _        => true,
+    };
+
+    private RenderFragment CompactSlot(string slot, string label)
+    {
+        ItemViewRow? row = EquippedItems.TryGetValue(slot, out var v) ? v : null;
+        bool usable = IsSlotUsable(slot);
+
+        // On a class that has one, the extra slot names what it actually takes.
+        if (slot == "Extra" && usable)
+            label = ExtraSlotType;
+
+        string tierTag = row is null ? "" : "tier-" + row.Quality.Replace("+", "plus").ToLowerInvariant();
+        string name = row is null ? label : Regex.Replace(row.Name, @"\s*\([^()]*\)", "");
+        return CompactSlotCore(slot, row, tierTag, name, usable);
+    }
+
+    private RenderFragment CompactSlotCore(string slot, ItemViewRow? row, string tierTag, string name, bool usable) =>
+    @<div class="cpc-slot @tierTag @(row is null ? "cpc-slot--empty" : "") @(usable ? "" : "cpc-slot--invalid") @ChangedClass(slot) @LockedClass(slot)"
+          @onmouseenter="() => OnHoverStart(slot)"
+          @onmouseleave="OnHoverEnd">
+        <div class="cpc-slot-art"
+             @onclick="async () => { if (row is not null) await ClickEquipment(row); }"
+             @oncontextmenu="async () => { if (row is not null) await RightClickEquipment(row); }"
+             @oncontextmenu:preventDefault="true"
+             @oncontextmenu:stopPropagation="true">
+            <img class="cpc-slot-frame" src="png/equipFrame.png" alt="" />
+            @if (row is not null)
+            {
+                <img class="atlas-icon cpc-slot-icon"
+                     alt=""
+                     data-size="64"
+                     data-l1x="@row.IconX" data-l1y="@row.IconY"
+                     data-l2x="@row.IconX1" data-l2y="@row.IconY1" data-l2t="@row.Color1"
+                     data-l3x="@row.IconX2" data-l3y="@row.IconY2" data-l3t="@row.Color2" />
+            }
+            @if (!usable)
+            {
+                <img class="cpc-slot-invalid-icon" src="png/EquipmentOverlay_InvalidIcon.png" alt=""
+                     data-tooltip="@($"This hero has no {slot.ToLowerInvariant()} slot")" />
+            }
+            else
+            {
+                @LockToggle(slot)
+                @CopyNameButton(slot)
+            }
+        </div>
+        <div class="cpc-slot-name">@name</div>
+        <div class="cpc-slot-rating">
+            @if (row is not null)
+            {
+                <span class="cpc-slot-upg">(@row.Level/@row.MaxLevel)</span>
+                <span class="cpc-slot-score">@RatingFor(row)</span>
+            }
+        </div>
+    </div>;
+
 
     public string GetRatingMode() { return SelectedRatingMode ?? ""; }
     private string? SelectedRatingMode;

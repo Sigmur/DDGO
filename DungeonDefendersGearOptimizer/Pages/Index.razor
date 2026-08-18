@@ -12,7 +12,7 @@
 <div class="top-pane">
     <div class="left-pane">
         <h1>Dungeon Defenders Gear Optimizer</h1>
-        <div class="build"><i>Based on Version 1.14 - May 30, 2026 | Fork version 1.0 - August 17, 2026</i></div>
+        <div class="build"><i>Based on Version 1.14 - May 30, 2026 | Fork version 1.1 - August 18, 2026</i></div>
     </div>
 
     @* ============== LOAD PANEL - now top right ============== *@
@@ -194,6 +194,13 @@
                            @onchange="@((e) => { _compactDisplay = (bool)e.Value!; QueueSaveUiState(); StateHasChanged(); })" />
                     <span>Compact Display</span>
                 </label>
+                <label class="utility-toggle" data-tooltip=@Tips["CompactPanels"]>
+                    <input type="checkbox"
+                           class="tool-filter"
+                           checked="@_ui.CompactPanels"
+                           @onchange="@((e) => OnCompactPanelsChanged((bool)e.Value!))" />
+                    <span>Compact hero panels</span>
+                </label>
                 <label class="utility-toggle" data-tooltip=@Tips["SidesAreImportant"]>
                     <input type="checkbox"
                            class="tool-filter"
@@ -256,7 +263,7 @@
             {
                 var slot = _panelSlots[_si];
                 var slotIndex = _si;
-                <div class="panel-slot @(slotIndex == _activePanelIndex ? "panel-active" : "")" @key="slot.Id" @onclick="() => SetActivePanel(slotIndex)" @ondblclick="() => ApplyPanelRatingModeToGrid(slotIndex)" data-tooltip="Double-click to rate the item list for this hero's focus">
+                <div class="panel-slot @(_ui.CompactPanels ? "panel-slot--compact" : "") @(slotIndex == _activePanelIndex ? "panel-active" : "")" @key="slot.Id" @onclick="() => SetActivePanel(slotIndex)" @ondblclick="() => ApplyPanelRatingModeToGrid(slotIndex)" data-tooltip="Double-click to rate the item list for this hero's focus">
                     <CharacterPanel @ref="slot.Panel"
                                     OnEquipFromFile="() => HandleEquipFromFile(slot)"
                                     OnEquipBest="() => HandleEquipBest(slot)"
@@ -270,6 +277,7 @@
                                     CustomModeIcons="@CustomModeIcons()"
                                     CustomTargets="_targets"
                                     DpsMode="@(_ui.DPSMode == "DPS")"
+                                    Compact="@_ui.CompactPanels"
                                     GetLocationFunc="GetLocation" />
                     <div class="panel-controls">
                         <label class="panel-lock" @onclick:stopPropagation="true" data-tooltip="Lock: equipped items won't be reassigned by Equip Best on other panels">
@@ -1689,7 +1697,20 @@
     // absolutely positioned at hardcoded offsets, so the slot cannot simply be made narrower -
     // scaling the whole row with zoom is the only thing that keeps the artwork aligned.
     const double PanelSlotWidth = 835;
+
+    // .panel-slot--compact: the flow layout sizes itself, so this is just the width the
+    // compact CSS fixes the panel at, plus the slot's 2px border on each side.
+    const double CompactPanelSlotWidth = 564;
     const double PanelRowGap = 12;
+
+    private double CurrentPanelSlotWidth => _ui.CompactPanels ? CompactPanelSlotWidth : PanelSlotWidth;
+
+    private async Task OnCompactPanelsChanged(bool on)
+    {
+        SetUi(u => u with { CompactPanels = on });
+        // The slot got narrower or wider, so a fixed panels-per-row needs a new zoom.
+        await ApplyPanelsPerRow();
+    }
 
     private async Task OnPanelsPerRowChanged(ChangeEventArgs e)
     {
@@ -1717,7 +1738,7 @@
 
         // The row's children lay out in pre-zoom pixels, so n panels plus the gaps between
         // them must fit within available / zoom.
-        double needed = n * PanelSlotWidth + (n - 1) * PanelRowGap;
+        double needed = n * CurrentPanelSlotWidth + (n - 1) * PanelRowGap;
         double zoom = Math.Clamp(available / needed, 0.2, 1.0);
         zoom = Math.Floor(zoom * 100) / 100.0; // round down; rounding up would wrap the last panel
 
@@ -3656,6 +3677,10 @@
         public bool ShowUpgradedStats { get; init; } = false;
         public bool AssumeSetBonuses { get; init; } = false;
         public bool CompactDisplay { get; init; } = false;
+
+        // Draws the hero panels with the flow layout in CharacterPanel instead of the
+        // game-art paper doll. Narrower slot, so more heroes fit across the window.
+        public bool CompactPanels { get; init; } = false;
         public bool SidesAreImportant { get; init; } = false;
         public string Theme { get; init; } = "light";
 
@@ -3909,6 +3934,7 @@
         ["Value"] = "Stars show how good this item is at what it does best,\ncompared to the rest of your equipment.\nCV is estimated trade value.",
         ["Location"] = "Location (and page) of item\nwhen sorting by Level.",
         ["Censor"] = "Censors Ult++ and other special items\nfor sharing screenshots on DDRnG.",
+        ["CompactPanels"] = "Replaces the game-art hero panel with a compact layout:\ndenser stats, one grid cell per gear slot,\nno overlapping item names.",
         ["ShowUpgraded"] = "Shows inventory items as fully upgraded\naccording to current priority.\n\nEquipped items are always upgraded.",
         ["AssumeSetBonuses"] = "Shows inventory items as if they\nhave a set bonus.\n\nEquipped items always assume set bonuses.",
         ["LivePrices"] = "Sends valuable item ratings\nto Shiro's API for price data.",

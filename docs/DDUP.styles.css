@@ -458,6 +458,401 @@
 .equip--locked:hover[b-qo4i33znsx] {
     background: rgba(232, 165, 42, 0.24);
 }
+
+/* ============================================================================
+   COMPACT PANEL LAYOUT
+   ----------------------------------------------------------------------------
+   An alternative to the absolute-positioned game-art panel above. Nothing here
+   is positioned against a background image: the panel is a plain column of
+   header / stats / gear / hover-footer, so it shrinks to its content instead of
+   reserving 835x550 of artwork. Every gear slot is a fixed-width grid cell,
+   which is what stops the item name tags from overlapping each other.
+   ============================================================================ */
+
+.cp-compact[b-qo4i33znsx] {
+    height: auto;
+    width: 560px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 10px 6px;
+    border-radius: 8px;
+    box-shadow: var(--shadow-sm);
+    box-sizing: border-box;
+}
+
+/* ---- header ---- */
+
+.cp-compact .cpc-header[b-qo4i33znsx] {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.cp-compact .cpc-heroicon[b-qo4i33znsx] {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    filter: brightness(1.15) saturate(1.15);
+}
+
+.cp-compact .cpc-ident[b-qo4i33znsx] {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.cp-compact .cpc-selects[b-qo4i33znsx] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.cp-compact .cpc-subline[b-qo4i33znsx] {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cp-compact .cpc-total[b-qo4i33znsx] {
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.cp-compact .cpc-actions[b-qo4i33znsx] {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.cp-compact .cpc-actions .btn[b-qo4i33znsx] {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    min-height: 22px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    background: linear-gradient(to bottom, rgba(195,190,255,1), rgba(135,125,255,1));
+    border: 1px solid rgba(45, 35, 90, 0.25);
+    color: rgba(20, 15, 10, 0.86);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.75);
+    transition: background 90ms ease, box-shadow 90ms ease, transform 90ms ease;
+}
+
+.cp-compact .cpc-actions .btn:hover[b-qo4i33znsx] {
+    background: linear-gradient(to bottom, rgba(235,232,255,1), rgba(255,255,255,0.9));
+}
+
+.cp-compact .cpc-actions .btn:active[b-qo4i33znsx] {
+    transform: translateY(1px);
+}
+
+/* ---- stats ---- */
+
+.cp-compact .cpc-stats[b-qo4i33znsx] {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    background: var(--bg-surface-sunken);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 5px 6px;
+}
+
+.cp-compact .cpc-group[b-qo4i33znsx] {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+}
+
+.cp-compact .cpc-grouplabel[b-qo4i33znsx] {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    text-align: right;
+}
+
+/* Four equal columns whatever the group holds, so the Ability pair lines up
+   under the first two Hero stats rather than stretching across the row. */
+.cp-compact .cpc-groupcells[b-qo4i33znsx] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+}
+
+.cp-compact .cpc-cell[b-qo4i33znsx] {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 1px 4px;
+    border-radius: 4px;
+}
+
+.cp-compact .cpc-cell:hover[b-qo4i33znsx] {
+    background: var(--bg-surface-hover);
+}
+
+.cp-compact .cpc-cellicon[b-qo4i33znsx] {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 26px;
+    object-fit: contain;
+    opacity: 0.95;
+}
+
+.cp-compact .cpc-celltext[b-qo4i33znsx] {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+    min-width: 0;
+}
+
+.cp-compact .cpc-celllabel[b-qo4i33znsx] {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* The shared .stat-val is absolutely positioned for the artwork panel. Here it
+   is just the second line of its cell. */
+.cp-compact .stat-val[b-qo4i33znsx] {
+    position: static;
+    transform: none;
+    padding: 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-shadow: none;
+    justify-content: flex-start;
+    min-height: 17px;
+}
+
+.cp-compact .stat-val.resist[b-qo4i33znsx] {
+    font-size: 17px;
+}
+
+.cp-compact .stat-val.negative-stat[b-qo4i33znsx] {
+    color: #d24b4b;
+    text-shadow: none;
+}
+
+.cp-compact .stat-val.hover[b-qo4i33znsx] {
+    color: #1f9e4d;
+}
+
+.cp-compact .stat-val.hover.negative-stat[b-qo4i33znsx] {
+    color: #d24b4b;
+}
+
+/* ---- gear grid ---- */
+
+.cp-compact .cpc-gear[b-qo4i33znsx] {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.cp-compact .cpc-slot[b-qo4i33znsx] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-width: 0;
+    padding: 4px 2px 3px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    background: var(--bg-surface-raised);
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.cp-compact .cpc-slot:hover[b-qo4i33znsx] {
+    background: var(--bg-surface-hover);
+}
+
+.cp-compact .cpc-slot--empty[b-qo4i33znsx] {
+    background: transparent;
+    border-style: dashed;
+}
+
+.cp-compact .cpc-slot-art[b-qo4i33znsx] {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    cursor: pointer;
+}
+
+.cp-compact .cpc-slot-frame[b-qo4i33znsx] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    opacity: 0.85;
+}
+
+.cp-compact .cpc-slot--empty .cpc-slot-frame[b-qo4i33znsx] {
+    opacity: 0.3;
+}
+
+.cp-compact .cpc-slot-icon[b-qo4i33znsx] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: brightness(1.2) contrast(1.05) saturate(1.3);
+}
+
+/* Two lines, then ellipsis. The cell has a fixed share of the grid, so a long
+   name is clipped inside its own box instead of running over its neighbour. */
+.cp-compact .cpc-slot-name[b-qo4i33znsx] {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    color: var(--text-primary);
+    width: 100%;
+    height: 2.3em;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    word-break: break-word;
+}
+
+.cp-compact .cpc-slot--empty .cpc-slot-name[b-qo4i33znsx] {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.cp-compact .cpc-slot-rating[b-qo4i33znsx] {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px;
+    line-height: 1;
+    min-height: 11px;
+}
+
+/* Upgrade level sits ahead of the score and is deliberately quieter: it qualifies the
+   number next to it rather than competing with it. */
+.cp-compact .cpc-slot-upg[b-qo4i33znsx] {
+    font-weight: 500;
+    font-size: 10px;
+    color: var(--text-muted);
+}
+
+.cp-compact .cpc-slot-score[b-qo4i33znsx] {
+    font-weight: 700;
+    color: var(--text-tertiary);
+}
+
+/* Slots this hero class does not have. Distinct from an empty slot: nothing can ever go
+   here, so the cell is dimmed and the lock / copy affordances are dropped entirely. */
+.cp-compact .cpc-slot--invalid[b-qo4i33znsx] {
+    border-style: solid;
+    border-color: var(--border-subtle);
+    background: transparent;
+    opacity: 0.55;
+}
+
+.cp-compact .cpc-slot--invalid:hover[b-qo4i33znsx] {
+    background: transparent;
+}
+
+.cp-compact .cpc-slot--invalid .cpc-slot-art[b-qo4i33znsx] {
+    cursor: default;
+}
+
+.cp-compact .cpc-slot--invalid .cpc-slot-name[b-qo4i33znsx] {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.cp-compact .cpc-slot-invalid-icon[b-qo4i33znsx] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 4;
+    opacity: 0.5;
+    pointer-events: auto;
+}
+
+/* Quality is a top edge on the cell rather than a full ring, so ten of them in
+   a row read as a palette instead of ten competing glows. */
+.cp-compact .cpc-slot.tier-mythical[b-qo4i33znsx]        { border-top: 3px solid var(--color-mythical); }
+.cp-compact .cpc-slot.tier-transcendent[b-qo4i33znsx]    { border-top: 3px solid var(--color-transcendent); }
+.cp-compact .cpc-slot.tier-supreme[b-qo4i33znsx]         { border-top: 3px solid var(--color-supreme); }
+.cp-compact .cpc-slot.tier-ult90[b-qo4i33znsx]           { border-top: 3px solid var(--color-ultimate); }
+.cp-compact .cpc-slot.tier-ult93[b-qo4i33znsx]           { border-top: 3px solid var(--color-ultimate93); }
+.cp-compact .cpc-slot.tier-ultplus[b-qo4i33znsx]         { border-top: 3px solid var(--color-ultimate-plus); }
+.cp-compact .cpc-slot.tier-ultplusplus[b-qo4i33znsx]     { border-top: 3px solid var(--color-ultimate-plus-plus); }
+
+/* The lock and copy-name buttons hang off .equip in the artwork panel; give
+   them the same reveal-on-hover behaviour here. */
+.cp-compact .cpc-slot:hover .equip-lock[b-qo4i33znsx],
+.cp-compact .cpc-slot:hover .equip-copyname[b-qo4i33znsx] {
+    opacity: 0.85;
+}
+
+.cp-compact .cpc-slot.equip--changed[b-qo4i33znsx] {
+    background: rgba(64, 214, 122, 0.18);
+    border-color: rgba(64, 214, 122, 0.9);
+    box-shadow: 0 0 0 1px rgba(64, 214, 122, 0.7);
+}
+
+.cp-compact .cpc-slot.equip--locked[b-qo4i33znsx] {
+    background: rgba(232, 165, 42, 0.16);
+    border-color: rgba(232, 165, 42, 0.9);
+    box-shadow: 0 0 0 1px rgba(232, 165, 42, 0.7);
+}
+
+/* ---- hover footer ---- */
+
+/* Reserves its height whether or not anything is hovered, so the panel does not
+   jump as the pointer crosses the gear grid. */
+.cp-compact .cpc-footer[b-qo4i33znsx] {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-height: 15px;
+    font-size: 11px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.cp-compact .cpc-foot-name[b-qo4i33znsx] {
+    font-weight: 700;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cp-compact .cpc-foot-loc[b-qo4i33znsx] {
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 /* /FilterChips.razor.rz.scp.css */
 /* =========================
 FilterChips.razor.css
@@ -3675,6 +4070,12 @@ live-btn[b-yrayc6w7vb] {
     transition: border-color 0.15s ease;
     display: flex;
     flex-direction: column;
+}
+
+/* The compact CharacterPanel sizes itself; the slot only has to stop reserving the
+   835px the paper-doll artwork needs. */
+.panel-slot--compact[b-yrayc6w7vb] {
+    width: auto;
 }
 
 .panel-active[b-yrayc6w7vb] {
