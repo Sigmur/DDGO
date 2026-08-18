@@ -1,93 +1,16 @@
 ﻿@using System.Text.RegularExpressions
 @using DDUP
 @using System.Linq
-@if (Compact)
-{
-    @CompactPanel()
-}
-else
-{
-<div class="character-panel">
-    
-    <img class="hero-stat-bg" src="png/heroItemBG.png" />
-    <img class="hero-equip-bg" src="png/inventoryBG.png" />
-
-    <div class="stat" style="left:148px; top:155px;"><img class="icon" src='@GetStatIcon(DDStat.HeroHealth)' />@GetShownStat(DDStat.HeroHealth)</div>
-    <div class="stat" style="left:236px; top:155px;"><img class="icon" src='@GetStatIcon(DDStat.HeroDamage)' />@GetShownStat(DDStat.HeroDamage)</div>
-    <div class="stat" style="left:324px; top:155px;"><img class="icon" src='@GetStatIcon(DDStat.HeroSpeed)' />@GetShownStat(DDStat.HeroSpeed)</div>
-    <div class="stat" style="left:412px; top:155px;"><img class="icon" src='@GetStatIcon(DDStat.HeroCastRate)' />@GetShownStat(DDStat.HeroCastRate)</div>
-
-    <div class="stat" style="left:236px; top:255px;"><img class="icon" src='@GetStatIcon(DDStat.HeroAbility1)' />@GetShownStat(DDStat.HeroAbility1)</div>
-    <div class="stat" style="left:324px; top:255px;"><img class="icon" src='@GetStatIcon(DDStat.HeroAbility2)' />@GetShownStat(DDStat.HeroAbility2)</div>
-
-    <div class="stat" style="left:148px; top:355px;"><img class="icon" src='@GetStatIcon(DDStat.TowerHealth)' />@GetShownStat(DDStat.TowerHealth)</div>
-    <div class="stat" style="left:236px; top:355px;"><img class="icon" src='@GetStatIcon(DDStat.TowerDamage)' />@GetShownStat(DDStat.TowerDamage)</div>
-    <div class="stat" style="left:324px; top:355px;"><img class="icon" src='@GetStatIcon(DDStat.TowerRange)' />@GetShownStat(DDStat.TowerRange)</div>
-    <div class="stat" style="left:412px; top:355px;"><img class="icon" src='@GetStatIcon(DDStat.TowerRate)' />@GetShownStat(DDStat.TowerRate)</div>
-    
-    <div class="stat" style="left:148px; top:455px;"><img class="icon" src='@GetResistIcon(0)' />@GetShownResist(0)</div>
-    <div class="stat" style="left:236px; top:455px;"><img class="icon" src='@GetResistIcon(2)' />@GetShownResist(2)</div>
-    <div class="stat" style="left:324px; top:455px;"><img class="icon" src='@GetResistIcon(3)' />@GetShownResist(3)</div>
-    <div class="stat" style="left:412px; top:455px;"><img class="icon" src='@GetResistIcon(1)' />@GetShownResist(1)</div>
-
-
-    <div class="equip equip--small @ChangedClass("Bracers") @LockedClass("Bracers")" style="left:755px; top:185px;"  @onmouseenter='() => OnHoverStart("Bracers")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Bracers"))@LockToggle("Bracers")@CopyNameButton("Bracers")</div>
-    <div class="equip equip--small @ChangedClass("Brooch") @LockedClass("Brooch")" style="left:555px; top:100px;"  @onmouseenter='() => OnHoverStart("Brooch")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Brooch"))@LockToggle("Brooch")@CopyNameButton("Brooch")</div>
-    <div class="equip equip--small @ChangedClass("Mask") @LockedClass("Mask")" style="left:755px; top:100px;" @onmouseenter='() => OnHoverStart("Mask")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Mask"))@LockToggle("Mask")@CopyNameButton("Mask")</div>
-    <div class="equip equip--big @ChangedClass("Helmet") @LockedClass("Helmet")" style="left:656px; top:125px;"    @onmouseenter='() => OnHoverStart("Helmet")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Helmet"))@LockToggle("Helmet")@CopyNameButton("Helmet")</div>
-    <div class="equip equip--big @ChangedClass("Torso") @LockedClass("Torso")" style="left:666px; top:275px;"    @onmouseenter='() => OnHoverStart("Torso")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Torso"))@LockToggle("Torso")@CopyNameButton("Torso")</div>
-    <div class="equip equip--big @ChangedClass("Gauntlet") @LockedClass("Gauntlet")" style="left:766px; top:300px;"    @onmouseenter='() => OnHoverStart("Gauntlet")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Gauntlet"))@LockToggle("Gauntlet")@CopyNameButton("Gauntlet")</div>
-    <div class="equip equip--big @ChangedClass("Weapon") @LockedClass("Weapon")" style="left:566px; top:225px;"    @onmouseenter='() => OnHoverStart("Weapon")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Weapon"))@LockToggle("Weapon")@CopyNameButton("Weapon")</div>
-    <div class="equip equip--big @ChangedClass("Boots") @LockedClass("Boots")" style="left:640px; top:440px;"    @onmouseenter='() => OnHoverStart("Boots")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Boots"))@LockToggle("Boots")@CopyNameButton("Boots")</div>
-    <div class="equip equip--big @ChangedClass("Extra") @LockedClass("Extra")" style="left:766px; top:420px;"    @onmouseenter='() => OnHoverStart("Extra")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Extra"))@LockToggle("Extra")@CopyNameButton("Extra")</div>
-    <div class="equip equip--big @ChangedClass("Pet") @LockedClass("Pet")" style="left:540px; top:360px;"    @onmouseenter='() => OnHoverStart("Pet")' @onmouseleave="OnHoverEnd">@(GetEquipmentVisuals("Pet"))@LockToggle("Pet")@CopyNameButton("Pet")</div>
-
-    <img class="selected-hero-icon"
-         src="@SelectedHeroIconUrl"
-         alt="Selected hero" />
-    <div class="hero-actions">
-        <button type="button" class="btn" @onclick ="SelectFromDunClicked" data-tooltip="Wear in-game equipment">Reload</button>
-        <button type="button" class="btn" @onclick ="SelectBestClicked" data-tooltip="Wear best armor set and accessories, chosen from filtered item list">Equip Best</button>
-        <button type="button" class="btn" @onclick="ClearClicked" data-tooltip="Remove all equipment">Clear</button>
-    </div>
-    <div style="position: absolute; left:150px; top:60px;"  data-tooltip="Click to choose hero">
-        
-        <RadioSelect Items="@HeroChoices"
-                     Value="@SelectedHero"
-                     ValueChanged="OnHeroChanged"
-                     Columns="4"
-                     Placeholder="Select Hero"
-                     IconByClass="@HeroIcons"
-                     DefaultIconUrl="png/empty.png" />
-    </div>
-
-    <div style="position: absolute; left:310px; top:60px; " data-tooltip="Click to choose archetype for Ratings">
-
-        <RadioSelect Items="@RatingModeItems"
-                     Value="@SelectedRatingMode"
-                     ValueChanged="OnRatingModePicked"
-                     Columns="3"
-                     Placeholder="Rating Mode"
-                     IconByClass="@RatingModeIcons"
-                     DefaultIconUrl="png/empty.png" 
-                     MenuWidth = "clamp(360px, 50vw, 400px)"/>
-    </div>
-    <div class="equipped-total" style="position: absolute; left: 500px; top: 50px; "
-         data-tooltip="Combined rating of everything equipped on this panel, scored with this panel's archetype">Total @EquippedTotalRating</div>
-    <div class="character-level" style="position: absolute; left: 150px; top: 75px; ">@CharacterString</div>
-    <div class="item-level" style="position: absolute; left: 325px; top: 500px; ">@ItemLevelString</div>
-    <div class="item-location" style="position: absolute; left: 100px; top: 500px; ">@ItemLocationString</div>
-</div>
-}
+@CompactPanel()
 
 @inject IJSRuntime JS
 @code {
 
-    // ===== Compact layout =====
-    // Flow-layout alternative to the game-art panel above. Same data, same interactions, but
-    // the stats are packed into a labelled grid and every gear slot owns a fixed-width cell,
-    // so item names sit under their own icon instead of overlapping a neighbour's.
-    [Parameter] public bool Compact { get; set; }
+    // ===== Panel layout =====
+    // A flow layout: the stats sit in a labelled grid and every gear slot owns its own grid
+    // cell, so item names stay under their own icon instead of overlapping a neighbour's.
+    // Replaced the absolutely-positioned game-art paper doll, which reserved 835x550 whatever
+    // the window was and could not be resized to fit N panels across.
 
     // Row-major order of the gear grid: the four armour pieces, then weapon, then pet, then
     // the accessories. Labels only surface on empty slots, as a hint of what belongs there.
@@ -112,7 +35,7 @@ else
     private static readonly string[] CompactResistNames = { "Generic", "Fire", "Lightning", "Poison" };
 
     private RenderFragment CompactPanel() =>
-    @<div class="character-panel cp-compact">
+    @<div class="character-panel">
         <div class="cpc-header">
             <img class="cpc-heroicon" src="@SelectedHeroIconUrl" alt="" />
             <div class="cpc-ident">
@@ -142,11 +65,24 @@ else
                     <span class="cpc-total"
                           data-tooltip="Combined rating of everything equipped on this panel, scored with this panel's archetype">Total @EquippedTotalRating</span>
                 </div>
-            </div>
-            <div class="cpc-actions">
-                <button type="button" class="btn" @onclick="SelectFromDunClicked" data-tooltip="Wear in-game equipment">Reload</button>
-                <button type="button" class="btn" @onclick="SelectBestClicked" data-tooltip="Wear best armor set and accessories, chosen from filtered item list">Equip Best</button>
-                <button type="button" class="btn" @onclick="ClearClicked" data-tooltip="Remove all equipment">Clear</button>
+                @* What this panel's archetype is actually scoring for, every weighted stat.
+                   Previously only visible by hovering the dropdown or opening the Auto Equip
+                   All report, which is where most of the confusion about a rating came from. *@
+                <div class="cpc-focus">
+                    @foreach (var f in PanelFocus)
+                    {
+                        <span class="cpc-chip" data-tooltip="@DDDatabase.DDStatToLongString(f.Stat)">
+                            <img src="@Ratings.StatIcon(SelectedHeroInfo?.Template, f.Stat)" alt="" />@(f.Weighted ? Ratings.FormatWeight(f.Weight) : "")
+                        </span>
+                    }
+                    @if (PanelExpectedLevel > 0)
+                    {
+                        <span class="cpc-chip cpc-chip--level"
+                              data-tooltip="Expected upgrade level. Gear is scored against this level rather than each item's own ceiling.">
+                            <img src="png/LevelUpIcon.png" alt="" />@PanelExpectedLevel
+                        </span>
+                    }
+                </div>
             </div>
         </div>
 
@@ -173,6 +109,26 @@ else
             }
         </div>
     </div>;
+
+    // Resolved per render rather than cached: the mode, the custom target's weights and the
+    // hero can all change from outside this component, and this is four list entries.
+    private List<Ratings.FocusEntry> PanelFocus
+    {
+        get
+        {
+            var (preset, custom) = Ratings.ResolveMode(SelectedRatingMode, CustomTargets);
+            return Ratings.FocusOf(preset, custom);
+        }
+    }
+
+    private int PanelExpectedLevel
+    {
+        get
+        {
+            var (_, custom) = Ratings.ResolveMode(SelectedRatingMode, CustomTargets);
+            return custom?.ExpectedLevel ?? 0;
+        }
+    }
 
     private RenderFragment CompactStatGroup(string label, DDStat[] stats) =>
     @<div class="cpc-group">
@@ -303,8 +259,6 @@ else
     //   "Name (ClassName)" where ClassName is used to pick icons.
     private List<string> HeroChoices { get; set; } = new();
     [Parameter] public EventCallback<string?> OnEquipFromFile { get; set; }
-    [Parameter] public EventCallback<string?> OnEquipBest { get; set; }
-    [Parameter] public EventCallback<string?> OnEquipClear { get; set; }
     [Parameter] public EventCallback<ItemViewRow?> OnClickEquipment { get; set; }
     [Parameter] public EventCallback<ItemViewRow?> OnRightClickEquipment { get; set; }
     [Parameter] public EventCallback<string?> OnChangedRatingMode { get; set; }
@@ -446,29 +400,14 @@ else
     private Dictionary<int, DDHeroInfo> HeroInfoByIndex = new();
     public Dictionary<string, ItemViewRow> EquippedItems = new();
 
-    private static RenderFragment EmptyFragment => builder => { };
-
+    // The "[...]" segment of a dropdown label becomes that option's tooltip, rendered as a
+    // MarkupString - so it can carry the same icon chips the panel shows.
     private string GetStatPriority(Ratings.RatingModeInfo rm)
     {
-        string s = "<font size=-2>";
-        bool first = true;
-        if (rm.RequireResists)
-        {
-            s += "Resistance";
-            first = false;
-        }
-
-        foreach ( var v in rm.RatingStatsPriority )
-        {
-            if (first)
-                s += DDDatabase.DDStatToString(v);
-            else
-                s += " &gt; "+DDDatabase.DDStatToString(v);
-            first = false;
-        }
-        s += "</font>";
-
-        return s;
+        string chips = Ratings.FocusChipsHtml(Ratings.FocusOf(rm, null), 0, SelectedHeroInfo?.Template);
+        return rm.RequireResists
+            ? $"<span class=\"tt-chip\"><img src=\"png/Generic Resistance.png\" alt=\"\" /></span>{chips}"
+            : chips;
     }
 
     private string GetResistIcon(int resist)
@@ -828,23 +767,6 @@ else
     }
 
 
-    private async Task SelectFromDunClicked()
-    {
-        if (OnEquipFromFile.HasDelegate)
-            await OnEquipFromFile.InvokeAsync(SelectedHero);
-    }
-
-    private async Task SelectBestClicked()
-    {
-        if (OnEquipBest.HasDelegate)
-            await OnEquipBest.InvokeAsync(SelectedHero);
-    }
-
-    private async Task ClearClicked()
-    {
-        if (OnEquipClear.HasDelegate)
-            await OnEquipClear.InvokeAsync(SelectedHero);
-    }
         
     // No OnAfterRenderAsync icon sweep here. It used to call atlasIcons.renderAllCached on
     // *every* render, and that scans img.atlas-icon across the whole document - the grid
@@ -854,39 +776,6 @@ else
 
     // the main index.razor pokes and changes this - encapsulate at some point
         
-    public RenderFragment GetEquipmentVisuals(string slot)
-    {
-        if (EquippedItems.ContainsKey(slot))
-        {
-            ItemViewRow row = EquippedItems[slot];
-            string tierTag = "tier-" + row.Quality.Replace("+", "plus").ToLowerInvariant();
-            string name = Regex.Replace(row.Name, @"\s*\([^()]*\)", "");
-            return GetEquipmentRenderVisual(row, tierTag, name);
-        }
-
-        return EmptyFragment;
-    }
-
-    private RenderFragment GetEquipmentRenderVisual(ItemViewRow r, string tierTag, string name) =>
-    @<div 
-    @onclick="() => ClickEquipment(r)"
-    @oncontextmenu="() => RightClickEquipment(r)"
-    @oncontextmenu:preventDefault="true"
-    @oncontextmenu:stopPropagation="true">
-    <img class="frame" src="png/equipFrame.png" alt=""/>
-    <img class="atlas-icon overlay"             
-            alt=""
-            data-size="64"
-            data-l1x="@r.IconX" data-l1y="@r.IconY"
-            data-l2x="@r.IconX1" data-l2y="@r.IconY1" data-l2t="@r.Color1"
-            data-l3x="@r.IconX2" data-l3y="@r.IconY2" data-l3t="@r.Color2" />
-    <div class="tag @tierTag">    
-        <div class="tag-name">@name</div>
-        <div class="tag-rating">@RatingFor(r)</div>
-    </div>
-    </div>
-    ;
-
     public async Task ClickEquipment(ItemViewRow row )
     {
         if (OnClickEquipment.HasDelegate)

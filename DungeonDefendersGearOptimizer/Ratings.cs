@@ -578,20 +578,70 @@ namespace DDUP
 			}
 
 			// Short label for the dropdown, e.g. "TDmg x2 > TRate".
-			public string Summary()
+			public string Summary() => FocusChipsHtml(FocusOf(null, this), ExpectedLevel);
+		}
+
+		// ===== Focus =====
+		// The stats a rating mode actually cares about, best-weighted first. A custom target
+		// exposes weights directly; a preset only has an ordered priority list, so every entry
+		// weighs the same. Shared so the hero panel, the rating-mode dropdown tooltip and the
+		// Auto Equip All report all describe a focus the same way.
+		public sealed record FocusEntry(DDStat Stat, double Weight, bool Weighted);
+
+		public static List<FocusEntry> FocusOf(RatingModeInfo? preset, CustomTarget? custom)
+		{
+			if (custom is not null)
+				return Enumerable.Range(1, 10)
+								 .Where(i => custom.Weights[i] > 0)
+								 .OrderByDescending(i => custom.Weights[i])
+								 .Select(i => new FocusEntry((DDStat)i, custom.Weights[i], true))
+								 .ToList();
+
+			if (preset is not null)
+				return preset.RatingStatsPriority
+							 .Distinct()
+							 .Select(st => new FocusEntry(st, 1.0, false))
+							 .ToList();
+
+			return new List<FocusEntry>();
+		}
+
+		// "x4", "x.5" - the leading zero is dropped so the chip stays narrow.
+		public static string FormatWeight(double w)
+		{
+			string t = w.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+			if (t.StartsWith("0.")) t = t.Substring(1);
+			return "x" + t;
+		}
+
+		// Stat icons are per hero template, so they follow whichever hero is on the panel.
+		// Falls back to the Recruit set when no hero is selected yet.
+		public static string StatIcon(string? heroTemplate, DDStat stat)
+		{
+			string key = (heroTemplate is not null && HeroTemplateData.Map.ContainsKey(heroTemplate))
+				? heroTemplate
+				: "DunDefPlayers.HeroTemplateRecruit";
+			return HeroTemplateData.Map[key].StatIcons[(int)stat - 1];
+		}
+
+		// Focus rendered as HTML chips, for the places that can only take a string: the
+		// rating-mode dropdown labels, whose "[...]" segment becomes a tooltip rendered as a
+		// MarkupString. Icons rather than abbreviations - "TDmg x4" is four words of reading
+		// where the tower-damage icon is instant, and the same icon already labels that stat
+		// on the panel below.
+		public static string FocusChipsHtml(IEnumerable<FocusEntry> focus, int expectedLevel, string? heroTemplate = null)
+		{
+			var chips = new List<string>();
+			foreach (var f in focus.Take(4))
 			{
-				var parts = new List<string>();
-				foreach (var i in Enumerable.Range(1, 10)
-										   .Where(i => Weights[i] > 0)
-										   .OrderByDescending(i => Weights[i]))
-				{
-					string abbr = StatAbbreviation((DDStat)i);
-					parts.Add(Math.Abs(Weights[i] - 1.0) < 0.001 ? abbr : $"{abbr} x{Weights[i]:0.##}");
-				}
-				if (parts.Count == 0) return "no weights set";
-				string text = string.Join(" &gt; ", parts.Take(4));
-				return ExpectedLevel > 0 ? $"{text} @{ExpectedLevel}" : text;
+				string mult = f.Weighted ? FormatWeight(f.Weight) : "";
+				chips.Add($"<span class=\"tt-chip\"><img src=\"{StatIcon(heroTemplate, f.Stat)}\" alt=\"\" />{mult}</span>");
 			}
+
+			if (expectedLevel > 0)
+				chips.Add($"<span class=\"tt-chip\"><img src=\"png/LevelUpIcon.png\" alt=\"\" />{expectedLevel}</span>");
+
+			return chips.Count == 0 ? "no weights set" : string.Concat(chips);
 		}
 
 		public static string StatAbbreviation(DDStat s) => s switch

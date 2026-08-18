@@ -519,26 +519,15 @@ html[data-theme="dark"] .searchbar_input:focus {
 }
 
 /* CharacterPanel */
+html[data-theme="dark"] .panel-icon-btn--best,
+html[data-theme="dark"] .autoequip-star {
+    color: #e0b050;
+}
+
 html[data-theme="dark"] .character-panel {
     background: var(--panel-bg);
     border-color: var(--border-default);
     box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,0.05);
-}
-
-html[data-theme="dark"] .hero-stat-bg,
-html[data-theme="dark"] .hero-equip-bg {
-    filter: invert(0.85) contrast(0.65) brightness(0.55) hue-rotate(180deg);
-}
-
-html[data-theme="dark"] .hero-actions .btn {
-    background: linear-gradient(to bottom, rgba(80,75,140,1), rgba(60,55,120,1));
-    border-color: rgba(120,115,180,0.3);
-    color: var(--text-primary);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 1px 3px rgba(0,0,0,0.2);
-}
-
-html[data-theme="dark"] .hero-actions .btn:hover {
-    background: linear-gradient(to bottom, rgba(100,95,165,1), rgba(80,75,145,1));
 }
 
 /* HeroResultSheet */
@@ -702,6 +691,20 @@ html[data-theme="dark"] .dropzone.dz2.over .dz2-drop {
     background: rgba(80,160,255,0.08);
 }
 
+html[data-theme="dark"] .dz2-live {
+    border-color: rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.04);
+}
+
+html[data-theme="dark"] .dz2-live.over {
+    border-color: rgba(80,160,255,0.7);
+    background: rgba(80,160,255,0.12);
+}
+
+html[data-theme="dark"] .dz2-live-drop {
+    color: #8ab5ff;
+}
+
 html[data-theme="dark"] .dz2-or-line {
     background: rgba(255,255,255,0.10);
 }
@@ -852,19 +855,6 @@ html[data-theme="dark"] .tt-fields code {
     color: var(--text-secondary);
 }
 
-/* Character panel — dim white text to match --text-primary */
-html[data-theme="dark"] .stat-val {
-    color: #c8cad8;
-}
-
-html[data-theme="dark"] .tag-rating {
-    color: #c8cad8;
-}
-
-html[data-theme="dark"] .item-level {
-    color: #c8cad8c0;
-}
-
 /* Grid scrollbar — muted in dark mode */
 html[data-theme="dark"] .grid-wrap::-webkit-scrollbar {
     width: 8px;
@@ -938,18 +928,44 @@ html[data-theme="dark"] .equip-lock--on img {
 }
 
 
-/* ===== Compact hero panel: RadioSelect overrides =====
+/* ===== Hero panel: RadioSelect overrides =====
    .rs-* elements are rendered by the RadioSelect component, so they carry that
    component's scope attribute and never CharacterPanel's - a rule in
    CharacterPanel.razor.css could never match them. The html prefix buys the
    specificity needed to beat RadioSelect's own scoped rules. */
-html .cp-compact .rs-btn {
+html .character-panel .rs-btn {
     transform: none;
     min-height: 26px;
     padding: 3px 10px;
     font-size: 13px;
 }
 
-html .cp-compact .rs-btnlabel {
+html .character-panel .rs-btnlabel {
     max-width: 130px;
+}
+
+
+/* ===== Focus chips inside a tooltip =====
+   The tooltip body is injected as a MarkupString, so its nodes carry no Blazor scope
+   attribute and a rule in MainLayout.razor.css could never reach them. */
+.tooltip-box .tt-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin: 1px 3px 1px 0;
+    padding: 1px 5px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: rgba(127,127,127,0.14);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.tooltip-box .tt-chip img {
+    width: 17px;
+    height: 17px;
+    object-fit: contain;
+    display: block;
 }

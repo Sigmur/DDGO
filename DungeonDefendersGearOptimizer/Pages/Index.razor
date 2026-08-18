@@ -12,7 +12,38 @@
 <div class="top-pane">
     <div class="left-pane">
         <h1>Dungeon Defenders Gear Optimizer</h1>
-        <div class="build"><i>Based on Version 1.14 - May 30, 2026 | Fork version 1.1 - August 18, 2026</i></div>
+        <div class="build"><i>Based on Version 1.14 - May 30, 2026 | Fork version 1.2 - August 18, 2026</i></div>
+        @* One entry point for everything you configure. Lives in the top pane rather than
+           inside @_showContent so the bundle importer is reachable in a fresh browser, which
+           is the whole reason that feature exists. *@
+        <div class="top-tools">
+            @* Was at the far end of the hero row, which meant scrolling past every panel to
+               reach the one button that acts on all of them. *@
+            @if (_showContent)
+            {
+                <button type="button" class="settings-btn autoequip-btn"
+                        disabled="@_autoEquipRunning"
+                        @onclick="RunAutoEquipAll"
+                        data-tooltip="Run Equip Best on every unlocked hero in Importance order, lowest number first. Each hero claims its gear before the next one is optimised. Nothing is applied until you accept the report.">
+                    @if (_autoEquipRunning)
+                    {
+                        <span class="aer-spin" aria-hidden="true"></span><span>Calculating…</span>
+                    }
+                    else
+                    {
+                        <svg class="autoequip-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+                        </svg>
+                        <span>Auto Equip All</span>
+                    }
+                </button>
+            }
+            <button type="button" class="settings-btn" @onclick="OpenSettings"
+                    data-tooltip="Display options, hero panel layout, and DDGO backup/restore">
+                <span class="settings-btn-icon" aria-hidden="true">⚙</span>
+                <span>Settings</span>
+            </button>
+        </div>
     </div>
 
     @* ============== LOAD PANEL - now top right ============== *@
@@ -90,184 +121,85 @@
   @* ============== LOADED FILE TILE ============== *@
             {
                 <div class="dz2-card-loaded">
-                    <div class="dz2-filename">@_loadedFileName</div>
-                    @* status *@
-                    @if (_isLoading)
-                    {
-                        <div class="status">Loading… @_status</div>
-                    }
-                    else if (!string.IsNullOrEmpty(_error))
-                    {
-                        <div class="status error">@_error</div>
-                    }
-                    else if (!string.IsNullOrEmpty(_status))
-                    {
-                        <div class="status">@_status</div>
-                        @_status2
-                    }
-                    <div class="dz2-actions">
-                        @if (_canLoadLast)
-                        {
-                            <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="LoadLastFile">
-                                <span class="dz2-btn-icon" aria-hidden="true">⟳</span>
-                                <span>Reload</span>
-                            </button>
-                        }
+                    @* No heading: this used to be the loaded filename, which read as the
+                       box's own title and left the box never saying what it was for. The drop
+                       area states the purpose instead, and the filename sits inside it as
+                       content rather than as a title. *@
+                    <div class="dz2-body">
+                        <div class="dz2-live @(_isDragOver ? "over" : "")">
+                            @if (_isDragOver)
+                            {
+                                <div class="dz2-live-drop">
+                                    <span class="dz2-live-arrow" aria-hidden="true">⭳</span>
+                                    <span>Release to load</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="dz2-live-file">
+                                    <span class="dz2-live-icon" aria-hidden="true">📄</span>
+                                    <span class="dz2-live-name">@_loadedFileName</span>
+                                </div>
 
-                        <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="OpenFileDialog"
-                                data-tooltip="Load or reload your DunDefHeroes.dun file, existing heroes will be updated as well as the item list with the new file content.">
-                            <span>Load new</span>
-                        </button>
-                        <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="ExportToCSV">
-                            <span>Export to .csv</span>
-                        </button>
-                        <button type="button" class="dz2-btn dz2-btn-ghost dz2-btn-export" @onclick="ExportHeroesToDunDefPlanner"
-                                data-tooltip="Export hero tower stats to DunDefPlanner">
-                            <span>Export Heroes to DunDefPlanner</span>
-                        </button>
+                                @if (_isLoading)
+                                {
+                                    <div class="status">Loading… @_status</div>
+                                }
+                                else if (!string.IsNullOrEmpty(_error))
+                                {
+                                    <div class="status error">@_error</div>
+                                }
+                                else if (!string.IsNullOrEmpty(_status))
+                                {
+                                    <div class="status">@_status</div>
+                                    @_status2
+                                }
+
+                                @* Drop is bound on document, not on this element, so saying
+                                   "here" would be a lie - and "anywhere" is more useful. *@
+                                <div class="dz2-live-hint">
+                                    Drag a <b>DunDefHeroes.dun</b> anywhere on this page
+                                </div>
+                            }
+                        </div>
+
+                        @* Exports moved into Settings, so all that is left beside the drop
+                           target is the manual equivalent of dropping a file. *@
+                        <div class="dz2-manual">
+                            <div class="dz2-manual-label">Or select a file manually</div>
+                            <button type="button" class="dz2-btn dz2-btn-ghost dz2-btn-export" @onclick="OpenFileDialog"
+                                    data-tooltip="Load or reload your DunDefHeroes.dun file, existing heroes will be updated as well as the item list with the new file content.">
+                                <span>Load/reload</span>
+                            </button>
+                            @if (_canLoadLast)
+                            {
+                                <button type="button" class="dz2-btn dz2-btn-ghost dz2-btn-slim" @onclick="LoadLastFile"
+                                        data-tooltip="Re-read the last file straight from disk, without a file picker">
+                                    <span class="dz2-btn-icon" aria-hidden="true">⟳</span>
+                                    <span>Reload from disk</span>
+                                </button>
+                            }
+                        </div>
                     </div>
                 </div>
             }
     </div>
 
-    @* ============== DDGO DATA BUNDLE ==============
-       Reuses the loaded-file card's classes so it matches that box exactly and
-       picks up the same theme tokens. Always rendered, including before a file is
-       loaded - importing into a fresh browser is the main reason this exists. *@
-    <div class="dz2-card-loaded ddgo-data-box">
-        <div class="dz2-filename">DDGO datas</div>
-        @if (!string.IsNullOrEmpty(_dataBundleStatus))
-        {
-            <div class="status ddgo-data-status @(_dataBundleError ? "error" : "")">@_dataBundleStatus</div>
-        }
-        <div class="dz2-actions">
-            <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="ImportDataBundle"
-                    data-tooltip="Load a previously exported DDGO .json bundle: your settings, hero panels and the saved DunDefHeroes.dun file. This replaces the settings currently in this browser and reloads the page.">
-                <span class="dz2-btn-icon" aria-hidden="true">⮋</span>
-                <span>Import</span>
-            </button>
-            <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="ExportDataBundle"
-                    data-tooltip="Save everything this browser remembers - settings, hero panels and the loaded DunDefHeroes.dun file - into one .json file you can import on another machine or on the published site.">
-                <span class="dz2-btn-icon" aria-hidden="true">⮍</span>
-                <span>Export</span>
-            </button>
-        </div>
-    </div>
 </div>
 
 
 @if (@_showContent)
 {
     <div class="main-content">
-        <div class="utility-row">
-                <span class="utility-label"><font face="Arial">⚙️</font></span>
 
-           
-
-            <label class="utility-toggle" data-tooltip=@Tips["Censor"]>
-                    <input type="checkbox"
-                           class="tool-filter"
-                           checked="@_ui.Censor"
-                           @onchange="@((e) => SetUi(u => u with { Censor = (bool)e.Value!}))" />
-                    <span>Censor Ult++</span>
-                </label>
-
-                <label class="utility-toggle" data-tooltip=@Tips["ShowUpgraded"]>
-                    <input type="checkbox"
-                           class="tool-filter"
-                           checked="@_ui.ShowUpgradedStats"
-                           @onchange="@((e) => SetUi(u => u with { ShowUpgradedStats = (bool)e.Value!}))" />
-                    <span>Show as upgraded</span>
-                </label>
-                <label class="utility-toggle" data-tooltip=@Tips["AssumeSetBonuses"]>
-                    <input type="checkbox"
-                           class="tool-filter"
-                           checked="@_ui.AssumeSetBonuses"
-                           @onchange="@((e) => SetUi(u => u with { AssumeSetBonuses = (bool)e.Value!}))" />
-                    <span>Show with set bonus</span>
-                </label>
-                
-                <label class="utility-toggle" data-tooltip=@Tips["CompactDisplay"]>
-                    <input type="checkbox"
-                           class="tool-filter"
-                           checked="@_compactDisplay"
-                           @onchange="@((e) => { _compactDisplay = (bool)e.Value!; QueueSaveUiState(); StateHasChanged(); })" />
-                    <span>Compact Display</span>
-                </label>
-                <label class="utility-toggle" data-tooltip=@Tips["CompactPanels"]>
-                    <input type="checkbox"
-                           class="tool-filter"
-                           checked="@_ui.CompactPanels"
-                           @onchange="@((e) => OnCompactPanelsChanged((bool)e.Value!))" />
-                    <span>Compact hero panels</span>
-                </label>
-                <label class="utility-toggle" data-tooltip=@Tips["SidesAreImportant"]>
-                    <input type="checkbox"
-                           class="tool-filter"
-                           checked="@_ui.SidesAreImportant"
-                           @onchange="@((e) => SetUi(u => u with { SidesAreImportant = (bool)e.Value!}))" />
-                    <span>Best includes sides</span>
-                </label>
-
-
-                <label class="utility-select" data-tooltip=@Tips["ItemBoxSize"]>
-                    <span>Itembox size</span>
-                    <select value="@_ui.ItemBoxLayout" @onchange="@((e)=>SetUi(u => u with { ItemBoxLayout = e.Value?.ToString() ?? u.ItemBoxLayout}))" font="inherit">
-                        <option value="5x3">5x3</option>
-                        <option value="4x3">4x3</option>
-                        <option value="6x4">6x4</option>
-                    </select>
-                </label>
-                <label class="utility-select" data-tooltip="Scale the hero panels so this many fit across the window">
-                    <span>Panels per row</span>
-                    <select value="@_ui.PanelsPerRow" @onchange="OnPanelsPerRowChanged" font="inherit">
-                        <option value="0">Manual</option>
-                        <option value="1">1</option>
-                        <option value="2">2</option>
-                        <option value="3">3</option>
-                        <option value="4">4</option>
-                    </select>
-                </label>
-                <label class="utility-toggle utility-zoom-row" data-tooltip="Zoom level of the hero panels">
-                    <span>Character Zoom</span>
-                    <div class="utility-zoom-wrap" style="--zoom-pos:@(((_ui.PanelZoom - 0.4) / 0.6).ToString("F3", System.Globalization.CultureInfo.InvariantCulture))">
-                        <span class="utility-zoom-pct">@((int)(_ui.PanelZoom * 100))%</span>
-                        <input type="range" min="0.4" max="1.0" step="0.05"
-                               value="@_ui.PanelZoom"
-                               @oninput="@((e) => SetUi(u => u with { PanelZoom = double.Parse(e.Value!.ToString()!, System.Globalization.CultureInfo.InvariantCulture) }))" />
-                    </div>
-                </label>
-            <div class="utility-select" data-tooltip=@Tips["DarkMode"] style="zoom:0.75;">
-                <button type="button"
-                        class="theme-toggle @(_ui.Theme == "dark" ? "theme-toggle--active" : "")"
-                        title="Toggle dark mode"
-                        @onclick="@(() => SetUi(u => u with { Theme = u.Theme == "dark" ? "light" : "dark" }))">
-                    <svg class="theme-toggle-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z" />
-                    </svg>
-                </button>
-            </div>
-                @* <label class="utility-toggle" data-tooltip=@Tips["LivePrices"]>
-                    <input type="checkbox"
-                           class="tool-filter"
-                           checked="@_livePrices"
-                           @onchange="@((e) => { _livePrices = e.Value is bool b && b; QueueSaveUiState(); if (_livePrices) GetLivePrices(); })" />
-                    <span>Get Live Prices</span>
-                </label> *@
-                
-            </div>
-
-        <div class="character-row-wrap" @ref="_characterRowWrapRef">
-        <div class="character-row" style="zoom:@(_ui.PanelZoom.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))">
+        <div class="character-row" style="@CharacterRowStyle">
             @for (int _si = 0; _si < _panelSlots.Count; _si++)
             {
                 var slot = _panelSlots[_si];
                 var slotIndex = _si;
-                <div class="panel-slot @(_ui.CompactPanels ? "panel-slot--compact" : "") @(slotIndex == _activePanelIndex ? "panel-active" : "")" @key="slot.Id" @onclick="() => SetActivePanel(slotIndex)" @ondblclick="() => ApplyPanelRatingModeToGrid(slotIndex)" data-tooltip="Double-click to rate the item list for this hero's focus">
+                <div class="panel-slot @(slotIndex == _activePanelIndex ? "panel-active" : "")" @key="slot.Id" @onclick="() => SetActivePanel(slotIndex)" @ondblclick="() => ApplyPanelRatingModeToGrid(slotIndex)" data-tooltip="Double-click to rate the item list for this hero's focus">
                     <CharacterPanel @ref="slot.Panel"
                                     OnEquipFromFile="() => HandleEquipFromFile(slot)"
-                                    OnEquipBest="() => HandleEquipBest(slot)"
-                                    OnEquipClear="() => HandleEquipClear(slot)"
                                     OnSlotLockChanged="() => HandleSlotLockChanged(slot)"
                                     OnClickEquipment="HandleEquipmentClick"
                                     OnRightClickEquipment="HandleEquipmentRightClick"
@@ -277,9 +209,36 @@
                                     CustomModeIcons="@CustomModeIcons()"
                                     CustomTargets="_targets"
                                     DpsMode="@(_ui.DPSMode == "DPS")"
-                                    Compact="@_ui.CompactPanels"
                                     GetLocationFunc="GetLocation" />
+                    @* Reload / Equip Best / Clear used to be three wide pill buttons taking a
+                       column of the panel header. They are the same kind of per-panel action as
+                       the remove button, so they live on the same strip, as icons. *@
                     <div class="panel-controls">
+                        <div class="panel-controls-group">
+                            <button type="button" class="panel-icon-btn" @onclick:stopPropagation="true"
+                                    @onclick="() => HandleEquipFromFile(slot)"
+                                    data-tooltip="Reload: wear this hero's in-game equipment">
+                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+                                </svg>
+                            </button>
+                            <button type="button" class="panel-icon-btn panel-icon-btn--best" @onclick:stopPropagation="true"
+                                    @onclick="() => HandleEquipBest(slot)"
+                                    data-tooltip="Equip Best: wear the best armor set and accessories from the filtered item list">
+                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+                                </svg>
+                            </button>
+                            <button type="button" class="panel-icon-btn" @onclick:stopPropagation="true"
+                                    @onclick="() => HandleEquipClear(slot)"
+                                    data-tooltip="Clear: remove all equipment">
+                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2c1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.9 7.9 0 0 1 4 12a8 8 0 0 1 8-8zm0 16a7.9 7.9 0 0 1-4.9-1.69L18.31 7.1A7.9 7.9 0 0 1 20 12a8 8 0 0 1-8 8z" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div class="panel-controls-group">
                         <label class="panel-lock" @onclick:stopPropagation="true" data-tooltip="Lock: equipped items won't be reassigned by Equip Best on other panels">
                             <input type="checkbox" checked="@slot.IsLocked"
                                    @onchange="@((e) => { slot.IsLocked = (bool)e.Value!; SavePanelState(); StateHasChanged(); })" />
@@ -299,24 +258,11 @@
                         {
                             <button type="button" class="panel-remove-btn" title="Remove this hero panel" @onclick:stopPropagation="true" @onclick="() => RemoveCharacterPanel(slot.Id)">×</button>
                         }
+                        </div>
                     </div>
                 </div>
             }
             <button type="button" class="panel-add-btn" @onclick="AddCharacterPanel">+ Add Hero</button>
-            <button type="button" class="panel-add-btn auto-equip-btn"
-                    disabled="@_autoEquipRunning"
-                    @onclick="RunAutoEquipAll"
-                    data-tooltip="Run Equip Best on every unlocked hero in Importance order, lowest number first. Each hero claims its gear before the next one is optimised. Nothing is applied until you accept the report.">
-                @if (_autoEquipRunning)
-                {
-                    <span class="aer-spin" aria-hidden="true"></span><span>Calculating…</span>
-                }
-                else
-                {
-                    <span>⚙ Auto Equip All</span>
-                }
-            </button>
-        </div>
         </div>
 
 @* ============== AUTO EQUIP ALL REPORT ==============
@@ -916,18 +862,18 @@
         <div class='grid-wrap @(_gridReady ? "" : "grid-hidden")' @ref="_scrollRef" style="--overlay-height:@Px(_overlayHeightPx)">
             <div class="grid-zoom" @ref="_zoomRef">
             <div class="overlay-layer" aria-hidden="true">
-                @for (int _oi = 0; _oi < _panelSlots.Count; _oi++)
+                @* One highlight for everything equipped anywhere. This used to be two-tone -
+                   gold for the focused hero, slate blue for the others - but the per-panel
+                   ownership it encoded is now shown better by the panels themselves. *@
+                @foreach (var slot in _panelSlots)
                 {
-                    var slot = _panelSlots[_oi];
-                    var activeHighlight = (_oi == _activePanelIndex) ? "row-highlight-active" : "row-highlight-other";
-
                     if (slot.Panel is not null && slot.HasBeenActive)
                     {
                         @foreach (var e in slot.Panel.EquippedItems)
                         {
                             @if (e.Value.CachedHeight > 0)
                             {
-                                <div class="row-highlight @activeHighlight" @key=@($"{slot.Id}_{e.Key}")
+                                <div class="row-highlight" @key=@($"{slot.Id}_{e.Key}")
                                      style="transform: translateY(@Px(e.Value.CachedY)); height: @Px(e.Value.CachedHeight); opacity: 1;">
                                 </div>
                             }
@@ -1358,6 +1304,126 @@
 }
 
 @* ============== CREDITS AND LINKS - moved to page footer ============== *@
+@* ============== SETTINGS DIALOG ==============
+   Everything that used to sit in the utility row plus the data bundle box. Both were
+   permanently on screen for settings you touch once, and the bundle's Import button sat
+   next to the .dun drop zone where it read as "import your save file". *@
+@if (_settingsOpen)
+{
+    <div class="settings-backdrop" @onclick="CloseSettings"></div>
+    <div class="settings-panel" @ref="_settingsPanelRef" tabindex="-1" @onkeydown="OnSettingsKeyDown">
+        <div class="settings-head">
+            <span class="settings-title">Settings</span>
+            <button type="button" class="settings-close" @onclick="CloseSettings" aria-label="Close">×</button>
+        </div>
+
+        <div class="settings-body">
+            <section class="settings-section">
+                <h4 class="settings-h">Item list</h4>
+                <label class="utility-toggle" data-tooltip=@Tips["Censor"]>
+                    <input type="checkbox" class="tool-filter" checked="@_ui.Censor"
+                           @onchange="@((e) => SetUi(u => u with { Censor = (bool)e.Value! }))" />
+                    <span>Censor Ult++</span>
+                </label>
+                <label class="utility-toggle" data-tooltip=@Tips["ShowUpgraded"]>
+                    <input type="checkbox" class="tool-filter" checked="@_ui.ShowUpgradedStats"
+                           @onchange="@((e) => SetUi(u => u with { ShowUpgradedStats = (bool)e.Value! }))" />
+                    <span>Show as upgraded</span>
+                </label>
+                <label class="utility-toggle" data-tooltip=@Tips["AssumeSetBonuses"]>
+                    <input type="checkbox" class="tool-filter" checked="@_ui.AssumeSetBonuses"
+                           @onchange="@((e) => SetUi(u => u with { AssumeSetBonuses = (bool)e.Value! }))" />
+                    <span>Show with set bonus</span>
+                </label>
+                <label class="utility-toggle" data-tooltip=@Tips["SidesAreImportant"]>
+                    <input type="checkbox" class="tool-filter" checked="@_ui.SidesAreImportant"
+                           @onchange="@((e) => SetUi(u => u with { SidesAreImportant = (bool)e.Value! }))" />
+                    <span>Best includes sides</span>
+                </label>
+                <label class="utility-select" data-tooltip=@Tips["ItemBoxSize"]>
+                    <span>Itembox size</span>
+                    <select value="@_ui.ItemBoxLayout"
+                            @onchange="@((e) => SetUi(u => u with { ItemBoxLayout = e.Value?.ToString() ?? u.ItemBoxLayout }))">
+                        <option value="5x3">5x3</option>
+                        <option value="4x3">4x3</option>
+                        <option value="6x4">6x4</option>
+                    </select>
+                </label>
+            </section>
+
+            <section class="settings-section">
+                <h4 class="settings-h">Appearance</h4>
+                <label class="utility-toggle" data-tooltip=@Tips["DarkMode"]>
+                    <input type="checkbox" class="tool-filter" checked="@(_ui.Theme == "dark")"
+                           @onchange="@((e) => SetUi(u => u with { Theme = (bool)e.Value! ? "dark" : "light" }))" />
+                    <span>Dark mode</span>
+                </label>
+                <label class="utility-toggle" data-tooltip=@Tips["CompactDisplay"]>
+                    <input type="checkbox" class="tool-filter" checked="@_ui.CompactDisplay"
+                           @onchange="@((e) => SetUi(u => u with { CompactDisplay = (bool)e.Value! }))" />
+                    <span>Compact list</span>
+                </label>
+                <label class="utility-select" data-tooltip=@Tips["PanelsPerRow"]>
+                    <span>Panels per row</span>
+                    <select value="@_ui.PanelsPerRow" @onchange="OnPanelsPerRowChanged">
+                        <option value="0">Auto</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                    </select>
+                </label>
+            </section>
+
+            @if (_showContent)
+            {
+                <section class="settings-section">
+                    <h4 class="settings-h">Export</h4>
+                    <div class="settings-note">
+                        Hand this run's data to something else. Neither changes anything here.
+                    </div>
+                    <div class="settings-actions">
+                        <button type="button" class="dz2-btn dz2-btn-ghost dz2-btn-slim" @onclick="ExportToCSV"
+                                data-tooltip="Write the whole item list to a .csv file">
+                            <span>Export item list to .csv</span>
+                        </button>
+                        <button type="button" class="dz2-btn dz2-btn-ghost dz2-btn-slim" @onclick="ExportHeroesToDunDefPlanner"
+                                data-tooltip="Export hero tower stats to DunDefPlanner">
+                            <span>Export heroes to</span>
+                            <img class="dz2-btn-logo" src="png/dundefplanner.png" alt="DunDefPlanner" />
+                        </button>
+                    </div>
+                </section>
+            }
+
+            <section class="settings-section">
+                <h4 class="settings-h">Backup &amp; restore</h4>
+                <div class="settings-note">
+                    Not your save file. This is DDGO's own data — settings, hero panels and the
+                    copy of <b>DunDefHeroes.dun</b> it already holds — as one <b>.json</b> you can
+                    carry to another browser. To load a save, use the panel at the top of the page.
+                </div>
+                <div class="settings-actions">
+                    <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="ImportDataBundle"
+                            data-tooltip="Load a previously exported DDGO .json bundle: your settings, hero panels and the saved DunDefHeroes.dun file. This replaces the settings currently in this browser and reloads the page.">
+                        <span class="dz2-btn-icon" aria-hidden="true">⮋</span>
+                        <span>Import DDGO bundle…</span>
+                    </button>
+                    <button type="button" class="dz2-btn dz2-btn-ghost" @onclick="ExportDataBundle"
+                            data-tooltip="Save everything this browser remembers - settings, hero panels and the loaded DunDefHeroes.dun file - into one .json file you can import on another machine or on the published site.">
+                        <span class="dz2-btn-icon" aria-hidden="true">⮍</span>
+                        <span>Export DDGO bundle</span>
+                    </button>
+                </div>
+                @if (!string.IsNullOrEmpty(_dataBundleStatus))
+                {
+                    <div class="status ddgo-data-status @(_dataBundleError ? "error" : "")">@_dataBundleStatus</div>
+                }
+            </section>
+        </div>
+    </div>
+}
+
 <footer class="site-footer">
     <div class="footer-credits">
         <span class="credits-by">Created by <i>Mage (&#64;entangledmage)</i></span>
@@ -1389,6 +1455,24 @@
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
     private readonly string _dropZoneId = "dropzone";
+
+    // ===== Settings dialog =====
+    private bool _settingsOpen;
+    private ElementReference _settingsPanelRef;
+    private bool _focusSettingsPanel;
+
+    private void OpenSettings()
+    {
+        _settingsOpen = true;
+        _focusSettingsPanel = true;   // so Escape works without the user clicking inside first
+    }
+
+    private void CloseSettings() => _settingsOpen = false;
+
+    private void OnSettingsKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") CloseSettings();
+    }
     private DotNetObjectReference<Index>? _dotNetRef;
     private bool _needsAtlasRender;
     private bool _isDragOver;
@@ -1691,59 +1775,32 @@
         StateHasChanged();
     }
 
-    private ElementReference _characterRowWrapRef;
+    // "Panels per row" is a pure width division: the row hands every slot a 1/N share and
+    // .panel-slot claims it, so N panels fill the row exactly at any N. No scaling involved -
+    // the panel is a flow layout that resizes on its own.
+    //
+    // This used to zoom the whole row, because the original game-art panel was 835x550 of
+    // absolutely-positioned art that could not be made narrower. Zoom was clamped to 1.0
+    // (upscaling the art looked bad), so N only took effect once the panels no longer fit -
+    // at 1920 three of them already did, and the row simply left 184px empty.
+    const int PanelRowGap = 12;
 
-    // .panel-slot width and .character-row gap, both fixed in CSS. The panel's contents are
-    // absolutely positioned at hardcoded offsets, so the slot cannot simply be made narrower -
-    // scaling the whole row with zoom is the only thing that keeps the artwork aligned.
-    const double PanelSlotWidth = 835;
-
-    // .panel-slot--compact: the flow layout sizes itself, so this is just the width the
-    // compact CSS fixes the panel at, plus the slot's 2px border on each side.
-    const double CompactPanelSlotWidth = 564;
-    const double PanelRowGap = 12;
-
-    private double CurrentPanelSlotWidth => _ui.CompactPanels ? CompactPanelSlotWidth : PanelSlotWidth;
-
-    private async Task OnCompactPanelsChanged(bool on)
+    private string CharacterRowStyle
     {
-        SetUi(u => u with { CompactPanels = on });
-        // The slot got narrower or wider, so a fixed panels-per-row needs a new zoom.
-        await ApplyPanelsPerRow();
+        get
+        {
+            int n = _ui.PanelsPerRow;
+            if (n <= 0) return "";
+
+            // Integers only, so no culture-sensitive decimal separator can reach the CSS.
+            return $"--panel-slot-w: calc((100% - {(n - 1) * PanelRowGap}px) / {n});";
+        }
     }
 
-    private async Task OnPanelsPerRowChanged(ChangeEventArgs e)
+    private void OnPanelsPerRowChanged(ChangeEventArgs e)
     {
         int n = int.TryParse(e.Value?.ToString(), out var v) ? v : 0;
         SetUi(u => u with { PanelsPerRow = n });
-        await ApplyPanelsPerRow();
-    }
-
-    private async Task ApplyPanelsPerRow()
-    {
-        int n = _ui.PanelsPerRow;
-        if (n <= 0) return; // manual: leave the slider alone
-
-        double available;
-        try
-        {
-            available = await JS.InvokeAsync<double>("panelFit.containerWidth", _characterRowWrapRef);
-        }
-        catch
-        {
-            return; // element not in the DOM yet
-        }
-
-        if (available <= 0) return;
-
-        // The row's children lay out in pre-zoom pixels, so n panels plus the gaps between
-        // them must fit within available / zoom.
-        double needed = n * CurrentPanelSlotWidth + (n - 1) * PanelRowGap;
-        double zoom = Math.Clamp(available / needed, 0.2, 1.0);
-        zoom = Math.Floor(zoom * 100) / 100.0; // round down; rounding up would wrap the last panel
-
-        SetUi(u => u with { PanelZoom = zoom });
-        StateHasChanged();
     }
 
     private void SetActivePanel(int index)
@@ -1825,7 +1882,9 @@
     // from, so render enough to guarantee the JS side has a row to probe for height.
     private const int InitialWindowSize = 60;
     private string _customFilterError = "";
-    private bool _compactDisplay = true;
+    // Reads through to UiState. It used to be a plain field whose setter called
+    // QueueSaveUiState without ever writing to _ui, so the toggle silently reset on reload.
+    private bool _compactDisplay => _ui.CompactDisplay;
     public string[] CachedStatShadingStyles = new string[11];
     private bool _gridReady = false;
 
@@ -2449,35 +2508,17 @@
     private sealed record SlotChange(string Slot, ItemViewRow? Before, ItemViewRow? After, string StatHtml);
     private sealed record FocusStat(string Icon, string Label, string Mult);
 
-    // Stat icons are per hero template, so they follow the hero on the panel.
-    private static string StatIconFor(DDHeroInfo? hinfo, DDStat stat)
-    {
-        string key = (hinfo != null && HeroTemplateData.Map.ContainsKey(hinfo.Template))
-            ? hinfo.Template
-            : "DunDefPlayers.HeroTemplateRecruit";
-        return HeroTemplateData.Map[key].StatIcons[(int)stat - 1];
-    }
+    private static string StatIconFor(DDHeroInfo? hinfo, DDStat stat) =>
+        Ratings.StatIcon(hinfo?.Template, stat);
 
     // The stats a focus actually cares about, best-weighted first. A custom target exposes
     // weights directly; a preset only has an ordered priority list.
     private List<(DDStat stat, double weight)> FocusStatsFor(CharacterPanel panel)
     {
         var (preset, custom) = Ratings.ResolveMode(panel.GetRatingMode(), _targets);
-
-        if (custom is not null)
-            return Enumerable.Range(1, 10)
-                             .Where(i => custom.Weights[i] > 0)
-                             .OrderByDescending(i => custom.Weights[i])
-                             .Select(i => ((DDStat)i, custom.Weights[i]))
-                             .ToList();
-
-        if (preset is not null)
-            return preset.RatingStatsPriority
-                         .Distinct()
-                         .Select(st => (st, 1.0))
-                         .ToList();
-
-        return new List<(DDStat, double)>();
+        return Ratings.FocusOf(preset, custom)
+                      .Select(f => (f.Stat, f.Weight))
+                      .ToList();
     }
 
     // How many upgrade levels it would take to claw a negative stat delta back to parity.
@@ -2690,12 +2731,7 @@
     // "x1", "x4", "x.5" - the leading zero is dropped because the focus column is tight and
     // "x0.5" costs three characters to say what two can. InvariantCulture is not optional here:
     // under a French locale the default would emit "0,5".
-    private static string FormatWeight(double w)
-    {
-        string t = w.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        if (t.StartsWith("0.")) t = t.Substring(1);
-        return "x" + t;
-    }
+    private static string FormatWeight(double w) => Ratings.FormatWeight(w);
 
     // "Trans Wyvern Boots (lvl 200/200)", or "(empty)" for a slot that was or becomes bare.
     private static string DescribeItem(ItemViewRow? r) =>
@@ -3666,7 +3702,7 @@
 
     public sealed record UiState
     {
-        public const int CurrentUIOptionsVersion = 2;
+        public const int CurrentUIOptionsVersion = 3;
 
         public int Version { get; init; } = CurrentUIOptionsVersion;
         public bool Censor { get; init; } = true;
@@ -3676,18 +3712,12 @@
         public bool ShowLivePrices { get; init; } = false;
         public bool ShowUpgradedStats { get; init; } = false;
         public bool AssumeSetBonuses { get; init; } = false;
-        public bool CompactDisplay { get; init; } = false;
-
-        // Draws the hero panels with the flow layout in CharacterPanel instead of the
-        // game-art paper doll. Narrower slot, so more heroes fit across the window.
-        public bool CompactPanels { get; init; } = false;
+        public bool CompactDisplay { get; init; } = true;
         public bool SidesAreImportant { get; init; } = false;
         public string Theme { get; init; } = "light";
 
-        public double PanelZoom { get; init; } = 1.0;
-
-        // 0 = manual (use PanelZoom as-is); otherwise the zoom is recomputed to fit this many
-        // hero panels across the window.
+        // 0 = each hero panel at its natural width, wrapping as needed; otherwise every
+        // panel takes a 1/N share of the row so this many fit across.
         public int PanelsPerRow { get; init; } = 0;
         public string DPSMode { get; init; } = "DPS";
 
@@ -3826,10 +3856,15 @@
             return new UiState() with { Version = UiState.CurrentUIOptionsVersion };
 
         // Version-specific migrations (only when you introduce schema changes)
+        // v3: CompactDisplay became a real setting. Before that it was a field defaulting to
+        // true whose value was never persisted, so every saved state carries the record
+        // default of false while the app was actually running compact - force it back on
+        // rather than silently changing the layout under people.
         var migrated = state.Version switch
         {
-            1 => state with { Theme = "light" },
-            2 => state,
+            1 => state with { Theme = "light", CompactDisplay = true },
+            2 => state with { CompactDisplay = true },
+            3 => state,
             _ => new UiState()   // unknown future version (conservative)
         };
 
@@ -3934,12 +3969,12 @@
         ["Value"] = "Stars show how good this item is at what it does best,\ncompared to the rest of your equipment.\nCV is estimated trade value.",
         ["Location"] = "Location (and page) of item\nwhen sorting by Level.",
         ["Censor"] = "Censors Ult++ and other special items\nfor sharing screenshots on DDRnG.",
-        ["CompactPanels"] = "Replaces the game-art hero panel with a compact layout:\ndenser stats, one grid cell per gear slot,\nno overlapping item names.",
+        ["PanelsPerRow"] = "Splits the row so this many hero panels fit across it.\n\"Auto\" leaves them at their natural width and wraps.",
         ["ShowUpgraded"] = "Shows inventory items as fully upgraded\naccording to current priority.\n\nEquipped items are always upgraded.",
         ["AssumeSetBonuses"] = "Shows inventory items as if they\nhave a set bonus.\n\nEquipped items always assume set bonuses.",
         ["LivePrices"] = "Sends valuable item ratings\nto Shiro's API for price data.",
         ["ItemBoxSize"] = "Sets item box in-game size \nto calculate accurate page number\nwhen sorting by Level.",
-        ["CompactDisplay"] = "Compresses the size of elements for\nsmaller windows.",
+        ["CompactDisplay"] = "Compress the size of list elements.",
         ["SidesAreImportant"] = "Makes 'Equip best' includes sides at half value.\n",
         ["DarkMode"] = "Toggles between light and dark themes.",
         ["DPSMode"] = "Set how pets and weapons are upgraded,\n and how DPS is displayed."//\n\nAoE scales damage by radius."
@@ -5404,9 +5439,7 @@
             await JS.InvokeVoidAsync("setupDebugKeyHandler", _dotNetRef);
 
             _atlasReady = true;
-
             StateHasChanged();
-            await ApplyPanelsPerRow();
         }
 
         if (_showContent && !_overlayObserversStarted)
@@ -5419,6 +5452,12 @@
         {
             _needsAtlasRender = false;
             await JS.InvokeVoidAsync("atlasIcons.refresh");
+        }
+
+        if (_focusSettingsPanel && _settingsOpen)
+        {
+            _focusSettingsPanel = false;
+            try { await _settingsPanelRef.FocusAsync(); } catch { /* not in the DOM yet */ }
         }
 
         if (_pendingHeroReload is not null && !_heroReloadInFlight)
@@ -5533,20 +5572,39 @@
 
     public async Task LoadDunBytesAsync(string fileName, byte[] bytes, ExportedTemplateDatabase tdb)
     {
-        _loadedFileName = fileName;
-        _lastLoadedAt = DateTime.Now;
+        // Snapshot what is on screen. A rejected file must leave every one of these exactly as
+        // it found them - the old code overwrote the filename and hid the grid before it had
+        // any idea whether the bytes were a save at all.
+        var prevFileName = _loadedFileName;
+        var prevLoadedAt = _lastLoadedAt;
+        var prevStatus = _status;
+        var prevGridReady = _gridReady;
+
         _error = null;
         _isLoading = true;
-        _gridReady = false;
         _status = $"Reading {fileName}…";
-        await InvokeAsync(StateHasChanged);        
-        await db.LoadFromDun(bytes, tdb);
-        if (!db.IsReady)
+        await InvokeAsync(StateHasChanged);
+        bool loaded = await db.LoadFromDun(bytes, tdb);
+        if (!loaded)
         {
-            _error = db.Status;
+            // Roll back to the loaded save and tell the dropzone to keep its cached copy,
+            // otherwise the next page load restores the file that just failed.
+            _loadedFileName = prevFileName;
+            _lastLoadedAt = prevLoadedAt;
+            _status = prevStatus;
+            _gridReady = prevGridReady;
+            _error = $"{db.Status} — nothing was changed, {prevFileName ?? "your save"} is still loaded.";
+
+            try { await JS.InvokeVoidAsync("dropzone.discardLastFile"); } catch { }
         }
         else
         {
+            _loadedFileName = fileName;
+            _lastLoadedAt = DateTime.Now;
+            _gridReady = false;
+
+            try { await JS.InvokeVoidAsync("dropzone.commitLastFile"); } catch { }
+
             _status = db.Status;
             _rows.Clear();
             Ratings.ClearBestRatings();

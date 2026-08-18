@@ -606,7 +606,7 @@ th.dps-type-cell .th-center {
 
 .top-pane {
     display: grid;
-    grid-template-columns: 1fr 550px auto; /* title left, load panel, data box right */
+    grid-template-columns: 1fr 550px; /* title + actions left, load panel right */
     gap: 12px;
     align-items: center; /* vertically centre the title against the load card */
 }
@@ -670,22 +670,6 @@ th.dps-type-cell .th-center {
     .top-pane {
         grid-template-columns: 1fr;
     }
-}
-
-/* ===== DDGO data bundle box (import/export) =====
-   The look comes entirely from .dz2-card-loaded / .dz2-filename / .dz2-actions so
-   it stays identical to the save-file card. Only sizing is set here. */
-.ddgo-data-box {
-    box-sizing: border-box;
-    /* Inherits .top-pane's align-items: center. Not stretched: the neighbouring
-       grid item is the outer .dropzone wrapper (its own padding + margins), so
-       stretching would make this box taller than the card it should match. */
-}
-
-/* Status can hold a long filename; wrap it rather than stretch the auto column. */
-.ddgo-data-box .ddgo-data-status {
-    max-width: 320px;
-    overflow-wrap: anywhere;
 }
 
 .info-pane {
@@ -1321,23 +1305,6 @@ live-btn {
    Slim Utility Row
    ========================= */
 
-.utility-row {
-    display: inline-flex;
-    align-items: flex-start;
-    width: auto;
-    gap: 12px;
-    padding: 8px 12px;
-    font-size: 13px;
-    color: var(--text-secondary);
-    background-color: var(--utility-bg);
-    border-bottom: 1px solid var(--border-default);
-}
-
-.utility-label {
-    opacity: 0.7;
-    font-size: 16px; /* Slightly larger for the gear icon */
-}
-
 .utility-toggle {
     display: inline-flex;
     align-items: center;
@@ -1347,56 +1314,6 @@ live-btn {
     font-weight: 500;
 }
 
-
-.utility-row .tool-filter {
-    position: static; /* Reset from absolute */
-    opacity: 1; /* Reset from 0 */
-    pointer-events: auto; /* Re-enable clicking */
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-    accent-color: var(--accent-check);
-}
-
-.utility-sep {
-    opacity: 0.3;
-    margin: 0 4px;
-}
-
-.utility-zoom-row {
-    margin-top: 3px;
-    gap: 6px;
-    align-items: center; /* align to slider bottom */
-}
-
-.utility-zoom-wrap {
-    position: relative;
-    width: 80px;
-    padding-top: 0px; /* room for the floating label */
-}
-
-.utility-zoom-wrap input[type="range"] {
-    width: 100%;
-    margin: 0;
-    display: block;
-    accent-color: var(--accent-check);
-    cursor: pointer;
-}
-
-.utility-zoom-pct {
-    position: absolute;
-    top: 12px; /* sits just above the track */
-    left: calc(var(--zoom-pos) * (100% - 16px) + 8px);
-    transform: translateX(-50%);
-    font-size: 11px;
-    font-weight: 600;
-    opacity: 0.85;
-    white-space: nowrap;
-    pointer-events: none;
-    padding: 1px 5px;
-    border-radius: 4px;
-    line-height: 1.5;
-}
 
 .utility-spacer {
     flex: 1;
@@ -1462,6 +1379,101 @@ live-btn {
     background: var(--bg-surface);
 }
 
+/* ===== Loaded save-file card ===== */
+
+/* Drop target and its manual equivalent side by side rather than stacked, which is what was
+   making the card tall. */
+.dz2-body {
+    display: flex;
+    align-items: stretch;
+    gap: 14px;
+}
+
+/* The drop affordance in the loaded state. Dashed, like the pre-load .dz2-drop, so the two
+   states read as the same target rather than "a form" and then "a receipt". */
+.dz2-live {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 2px dashed var(--border-strong);
+    border-radius: 10px;
+    padding: 8px 12px;
+    background: rgba(127,127,127,0.05);
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+/* The rule is the separator - a real border rather than an <hr>, so it stretches to whichever
+   column is taller. */
+.dz2-manual {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 5px;
+    padding-left: 14px;
+    border-left: 1px solid var(--border-default);
+}
+
+.dz2-manual-label {
+    font-size: 0.75rem;
+    opacity: 0.6;
+    white-space: nowrap;
+    margin-bottom: 1px;
+}
+
+.dz2-manual .dz2-btn {
+    justify-content: center;
+}
+
+.dz2-live.over {
+    border-color: rgba(40,120,255,0.75);
+    background: rgba(40,120,255,0.10);
+}
+
+.dz2-live-file {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    min-width: 0;
+}
+
+.dz2-live-icon {
+    opacity: 0.7;
+    font-size: 0.95rem;
+}
+
+.dz2-live-name {
+    font-size: 1.05rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dz2-live-hint {
+    margin-top: 5px;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Replaces the file details while a drag is in progress, so the card visibly becomes a
+   target instead of merely tinting. Same height as the resting content it stands in for. */
+.dz2-live-drop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 62px;
+    font-size: 1.05rem;
+    font-weight: 650;
+    color: rgba(30,95,200,0.95);
+}
+
+.dz2-live-arrow {
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
 .dz2-title {
     display: inline-flex;
     align-items: center;
@@ -1487,11 +1499,6 @@ live-btn {
     letter-spacing: 0.12em;
     opacity: 0.55;
     margin-bottom: 4px;
-}
-
-.dz2-filename {
-    font-size: 1.4rem;
-    font-weight: 650;
 }
 
 .dz2-sub {
@@ -1607,6 +1614,22 @@ live-btn {
     border-color: rgba(0,0,0,0.5);
 }
 
+/* Secondary actions that should not compete with Load/reload: no min-width floor and a
+   tighter box, so the button is only as wide as its content. */
+.dz2-btn-slim {
+    min-width: 0;
+    padding: 4px 10px;
+    gap: 6px;
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.dz2-btn-logo {
+    height: 15px;
+    width: auto;
+    display: block;
+}
+
 .dz2-help {
     margin-top: 14px;
     background: transparent;
@@ -1658,6 +1681,12 @@ live-btn {
     flex-wrap: wrap;
 }
 
+.dz2-actions-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
     /* Size to content (drop the 100px floor) and keep labels on one line so all
        the actions pack onto a single row. */
     .dz2-actions .dz2-btn {
@@ -1679,11 +1708,6 @@ live-btn {
     letter-spacing: 0.08em;
     font-size: 0.7rem;
     opacity: 0.6;
-}
-
-.dz2-filename {
-    font-weight: 500;
-    font-size: 1.35rem; /* no longer headline-sized */
 }
 
 .dz2-meta {
@@ -1845,21 +1869,26 @@ live-btn {
     align-items: flex-start;
 }
 
+/* "Panels per row" is a width division, not a zoom: CharacterRowStyle sets --panel-slot-w
+   to (100% - gaps) / N on the row and each slot claims its share, so N panels fill the row
+   exactly. Without that variable ("Auto") the panel sits at its natural width and the row
+   wraps.
+
+   Capped because the internals stop making sense when stretched: at one panel per row on a
+   1920 screen an uncapped slot would be ~1900px, with five 56px gear icons floating in cells
+   380px wide - the empty-space problem this layout was built to solve. */
 .panel-slot {
     position: relative;
     flex: 0 0 auto;
-    width: 835px;
+    box-sizing: border-box;
+    width: var(--panel-slot-w, 560px);
+    min-width: 360px;
+    max-width: 900px;
     border: 2px solid transparent;
     border-radius: 6px;
     transition: border-color 0.15s ease;
     display: flex;
     flex-direction: column;
-}
-
-/* The compact CharacterPanel sizes itself; the slot only has to stop reserving the
-   835px the paper-doll artwork needs. */
-.panel-slot--compact {
-    width: auto;
 }
 
 .panel-active {
@@ -1869,10 +1898,64 @@ live-btn {
 .panel-controls {
     order: -1;
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
     gap: 6px;
     padding: 0 2px 4px;
+}
+
+.panel-controls-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Per-panel actions, sharing the round 28px shape of .panel-remove-btn so the whole strip
+   reads as one row of controls. */
+.panel-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.7;
+    transition: opacity 0.15s, background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.panel-icon-btn:hover {
+    opacity: 1;
+    background: var(--bg-surface-hover);
+    border-color: var(--accent-check);
+    color: var(--text-primary);
+}
+
+.panel-icon-btn svg {
+    width: 15px;
+    height: 15px;
+    display: block;
+}
+
+.panel-icon-btn:active {
+    transform: translateY(1px);
+}
+
+/* Equip Best is the one you actually reach for; the others are situational. */
+.panel-icon-btn--best {
+    opacity: 0.85;
+    color: #b8860b;
+}
+
+.panel-icon-btn--best:hover {
+    background: rgba(232, 165, 42, 0.16);
+    border-color: rgba(232, 165, 42, 0.9);
+    color: #b8860b;
 }
 
 .panel-lock {
@@ -1982,6 +2065,7 @@ live-btn {
 }
 
 
+/* Gold: equipped on any open hero. */
 .row-highlight {
     position: absolute;
     left: 0;
@@ -1989,17 +2073,7 @@ live-btn {
     pointer-events: none;
     will-change: transform, height;
     z-index: 1;
-}
-
-/* Gold: equipped on the hero you have selected. */
-.row-highlight-active {
     background: linear-gradient( to bottom, rgba(255, 215, 0, 0.55) 0%, rgba(255, 200, 0, 0.25) 45%, rgba(255, 180, 0, 0.0) 100% );
-}
-
-/* Cool slate, and weaker: equipped on some other open hero. Different hue rather than just a
-   lower opacity, so the two are told apart at a glance instead of by brightness. */
-.row-highlight-other {
-    background: linear-gradient( to bottom, rgba(110, 170, 255, 0.34) 0%, rgba(110, 170, 255, 0.15) 45%, rgba(110, 170, 255, 0.0) 100% );
 }
 
 .overlay-layer {
@@ -2461,10 +2535,6 @@ table.grid.compact-table td.cell-name
 
 /* Measured to work out the zoom that fits N hero panels across; must stay full width and
    unzoomed itself. */
-.character-row-wrap {
-    width: 100%;
-}
-
 .panel-priority {
     display: flex;
     align-items: center;
@@ -2497,8 +2567,23 @@ table.grid.compact-table td.cell-name
 }
 
 /* ===== Auto Equip All report ===== */
-.auto-equip-btn {
-    margin-left: 8px;
+/* Otherwise a plain .settings-btn, sitting beside it in .top-tools. */
+.autoequip-btn {
+    font-weight: 700;
+}
+
+.autoequip-btn:disabled {
+    cursor: default;
+    opacity: 0.7;
+}
+
+/* Amber, like the Equip Best star on every hero panel - this is that same action run across
+   all of them. */
+.autoequip-star {
+    width: 15px;
+    height: 15px;
+    display: block;
+    color: #b8860b;
 }
 
 .aer-backdrop {
@@ -2973,4 +3058,175 @@ table.grid.compact-table td.cell-name
 .aer-btn:disabled {
     opacity: 0.6;
     cursor: default;
+}
+
+/* ============================================================================
+   SETTINGS DIALOG
+   ----------------------------------------------------------------------------
+   Replaces the always-on utility row and the DDGO data box. Both occupied
+   permanent screen space for things touched once, and the data box's Import
+   button sat next to the .dun drop zone where it read as "import your save".
+   ============================================================================ */
+
+.top-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.settings-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.settings-btn:hover {
+    background: var(--bg-surface-hover);
+    border-color: var(--accent-check);
+    color: var(--text-primary);
+}
+
+.settings-btn-icon {
+    font-size: 15px;
+    line-height: 1;
+}
+
+.settings-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.35);
+    z-index: 900;
+}
+
+.settings-panel {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 901;
+    width: min(1040px, calc(100vw - 64px));
+    max-height: calc(100vh - 80px);
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+    outline: none;
+}
+
+.settings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-default);
+}
+
+.settings-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.settings-close {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface-raised);
+    color: var(--text-secondary);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.settings-close:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+}
+
+/* One row of columns at 1920: the whole dialog is readable without scrolling, which is
+   the point of collapsing the bar into one place. */
+.settings-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 18px;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.settings-section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+}
+
+.settings-h {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border-subtle);
+    width: 100%;
+}
+
+.settings-panel .utility-toggle,
+.settings-panel .utility-select {
+    font-size: 13.5px;
+    color: var(--text-secondary);
+}
+
+.settings-panel .utility-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.settings-panel .tool-filter {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--accent-check);
+}
+
+.settings-note {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+.settings-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+}
+
+.settings-panel .ddgo-data-status {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-size: 11.5px;
 }

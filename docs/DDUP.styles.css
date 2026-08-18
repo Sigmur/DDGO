@@ -1,347 +1,419 @@
 /* /CharacterPanel.razor.rz.scp.css */
+/* ============================================================================
+   HERO PANEL
+   ----------------------------------------------------------------------------
+   A plain column of header / stats / gear / hover-footer. Nothing is positioned
+   against a background image, so the panel resizes to whatever share of the row
+   it is given, and every gear slot is a grid cell - which is what stops the item
+   name tags from overlapping each other.
+
+   Replaced an absolutely-positioned game-art paper doll that reserved 835x550
+   whatever the window was, wasted most of its stat half, and let long item names
+   collide.
+   ============================================================================ */
 
 .character-panel[b-qo4i33znsx] {
-    position:relative;
-    display:block;
+    position: relative;
     background: var(--panel-bg);
     border: 1.5px solid var(--border-default);
-    border-radius: 1.54px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.8);
-    position: relative;
-    height: 550px;
+    /* Fills whatever share of the row .panel-slot was given; that slot carries the natural
+       560px default and the min/max that keep this readable. */
     width: 100%;
-
-}
-
-.character-panel-header[b-qo4i33znsx]{
-
-    padding: 0px 10px;
-}
-
-.hero-stat-bg[b-qo4i33znsx] {
-    position: absolute;
-    left: 5px;
-    top: 5px;
-    height: 540px;
-    filter: contrast(0.75) brightness(0.95);
-    pointer-events: none;
-}
-
-.hero-equip-bg[b-qo4i33znsx] {
-    position: absolute;
-    left: 470px;
-    top: 5px;
-    width: 360px;
-    height: 540px;
-    filter: contrast(0.75) brightness(0.95);
-    pointer-events: none;
-}
-
-.stat[b-qo4i33znsx] {
-    position: absolute;
-    transform: translate(-50%, -50%)
-}
-
-
-.stat:hover[b-qo4i33znsx] {
-    background: rgba(0,0,0,0.055);
-}
-
-.stat-val[b-qo4i33znsx] {
-    position: absolute;
-    left: 50%;
-    bottom: -8px;
-    transform: translate(-50%, 50%);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 26px;
-    font-weight: 400;
-    line-height: 1;
-    padding: 2px 6px;
-    pointer-events: none;
-    z-index: 2;
-    color: #FAFAFA;
-    text-shadow: 0 2px 3px rgba(0,0,0,.9), /* readability */
-    0 0 5px rgba(80,255,120,.95); /* glow */
-}
-
-.stat-val.negative-stat[b-qo4i33znsx] {
-    color: #ff6060;
-    text-shadow: 0 2px 3px rgba(0,0,0,.9), /* readability */
-    0 0 5px rgba(0, 0, 0, 0.9); /* glow */
-}
-
-.stat-val.resist[b-qo4i33znsx] 
-{
-    bottom: -2px;
-    font-size:20px;
-}
-
-.stat-val.hover[b-qo4i33znsx]
-{
-    color: #80ff80;
-}
-
-.stat-val.hover.negative-stat[b-qo4i33znsx] {
-    color: #FF6060;
-}
-
-.icon[b-qo4i33znsx] {
-    width: 48px;
-    height: 48px;
-    object-fit: contain;
-    opacity: 0.9;
-}
-
-.small-icon[b-qo4i33znsx] {
-    width: 48px;
-    height: 48px;
-    object-fit: contain;
-    opacity: 0.9;
-}
-/* --- EQUIPMENT SLOT WRAPPER --- */
-.equip[b-qo4i33znsx] {
-    position: absolute;                
-    transform: translate(-50%, -50%);
-    width: var(--equip-size, 72px);
-    height: var(--equip-size, 72px);
-
-    border-radius: 6px;
-}
-
-.equip:hover[b-qo4i33znsx] {
-    background: rgba(0,0,0,0.055);
-}
-
-.equip .frame[b-qo4i33znsx] {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    z-index: 1;                        
-    pointer-events: none;
-}
-
-.equip .overlay[b-qo4i33znsx] {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 2;
-    pointer-events: auto;
-    filter: brightness(1.3) contrast(1.1) saturate(1.4);
-}
-
-.equip .tag[b-qo4i33znsx] {
-    z-index: 5;                      
-}
-
-/* Slots the last Equip Best changed. This sits on the game-art background rather than on a
-   themed surface, so it carries its own contrast instead of a theme token - and green, to stay
-   clear of the gold/blue the item grid already uses for panel ownership. */
-.equip--changed[b-qo4i33znsx] {
-    background: rgba(64, 214, 122, 0.16);
-    box-shadow: 0 0 0 2px rgba(64, 214, 122, 0.95), 0 0 12px 3px rgba(64, 214, 122, 0.5);
-}
-
-.equip--changed:hover[b-qo4i33znsx] {
-    background: rgba(64, 214, 122, 0.26);
-}
-
-.equip--small[b-qo4i33znsx] { --equip-size: 48px; }
-.equip--big[b-qo4i33znsx]   { --equip-size: 72px; }
-
-.tag[b-qo4i33znsx] {
-    pointer-events: auto;
-    position: absolute;
-    left: 50%;
-    bottom: 0px;
-    transform: translate(-50%, 100%);
     display: flex;
     flex-direction: column;
+    gap: 8px;
+    padding: 8px 10px 6px;
+    border-radius: 8px;
+    box-shadow: var(--shadow-sm);
+    box-sizing: border-box;
+}
+
+/* ---- header ---- */
+
+.cpc-header[b-qo4i33znsx] {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
     align-items: center;
-    padding: 4px 8px 6px;
-    min-width: 92px;
-    max-width: 92px;
-    background: rgba(0,0,0,0.85);
-    border-width: 2px;
-    border-style: solid;
-    border-color: #fff8;
-    border-radius: 10px;
-    box-shadow: 0 0 0 1px rgba(255,255,255,0.08) inset, 0 0 10px;
-    text-align: center;    
+    gap: 8px;
 }
 
-.tag-name[b-qo4i33znsx] {
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.15;
-    color: #f4ffff;
-    letter-spacing: 0.01em;
+.cpc-heroicon[b-qo4i33znsx] {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    filter: brightness(1.15) saturate(1.15);
 }
 
-.tag-rating[b-qo4i33znsx] {
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.0;
-    color: #c0ffffc5;
-}
-
-/* Divider follows whichever line sits on top, so it still separates the two. */
-.tag-name[b-qo4i33znsx]::after {
-    content: "";
-    display: block;
-    width: 70%;
-    height: 1px;
-    margin: 3px auto 2px;
-    background: linear-gradient( to right, transparent, var(--tier-color), transparent );
-    opacity: 0.3;
-}
-.tier-mythical[b-qo4i33znsx] {
-    border-color: var(--color-mythical);
-    box-shadow: 0 0 2px var(--color-mythical), 0 0 12px rgba(0,0,0,0.6);
-}
-
-.tier-transcendent[b-qo4i33znsx] {
-    border-color: var(--color-transcendent);
-    box-shadow: 0 0 2px var(--color-transcendent), 0 0 12px rgba(0,0,0,0.6);
-}
-
-.tier-supreme[b-qo4i33znsx] {
-    border-color: var(--color-supreme);
-    box-shadow: 0 0 2px var(--color-supreme), 0 0 12px rgba(0,0,0,0.6);
-}
-
-.tier-ult90[b-qo4i33znsx] {
-    border-color: var(--color-ultimate);
-    box-shadow: 0 0 2px var(--color-ultimate), 0 0 12px rgba(0,0,0,0.6);
-}
-
-.tier-ult93[b-qo4i33znsx] {
-    border-color: var(--color-ultimate93);
-    box-shadow: 0 0 2px var(--color-ultimate93), 0 0 12px rgba(0,0,0,0.6);
-}
-
-.tier-ultplus[b-qo4i33znsx] {
-    border-color: var(--color-ultimate-plus);
-    box-shadow: 0 0 2px var(--color-ultimate-plus), 0 0 12px rgba(0,0,0,0.6);
-}
-
-.tier-ultplusplus[b-qo4i33znsx] {
-    border-color: var(--color-ultimate-plus-plus);
-    box-shadow: 0 0 2px var(--color-ultimate-plus-plus), 0 0 12px rgba(0,0,0,0.6);
-}
-
-.selected-hero-icon[b-qo4i33znsx] {
-    position: absolute;
-    width: 96px;
-    height: 96px;
-    left: 78px;
-    top: 64px;
-    transform: translate(-50%, -50%);
-    pointer-events: none;
-    filter: brightness(1.3) contrast(1.1) saturate(1.2)
-}
-
-.hero-actions[b-qo4i33znsx] {
-    position: absolute;
-    left: 500px;
-    top: 14px;
+.cpc-ident[b-qo4i33znsx] {
     display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.cpc-selects[b-qo4i33znsx] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.cpc-subline[b-qo4i33znsx] {
+    display: flex;
+    align-items: center;
     gap: 10px;
-    z-index: 3;
-}
-    .hero-actions .btn[b-qo4i33znsx] {
-        font: inherit;
-        min-height: 32px;
-        border-radius: 999px;
-        padding: 5px 12px;
-        font-weight: 800;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        white-space: nowrap;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.85), 0 1px 3px rgba(0,0,0,0.08);
-        transition: background 90ms ease, box-shadow 90ms ease, transform 90ms ease;
-        background: linear-gradient(to bottom,rgba(195,190,255,1), rgba(135,125,255,1));
-        border: 1px solid rgba(45, 35, 90, 0.25);
-        color: rgba(20, 15, 10, 0.86);
-    }
-
-    .hero-actions .btn:hover[b-qo4i33znsx] {
-        background: linear-gradient(to bottom, rgba(235,232,255,1), rgba(255,255,255,0.85));
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 3px 8px rgba(0,0,0,0.12);
-    }
-
-.hero-actions .btn:active[b-qo4i33znsx] {
-    transform: translateY(1px);
-    box-shadow: inset 0 2px 6px rgba(0,0,0,0.14);
+    font-size: 12px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    min-width: 0;
 }
 
-    .hero-actions .btn:focus-visible[b-qo4i33znsx] {
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(0,0,0,0.10), 0 0 0 6px rgba(235,232,255,1);
-    }
-
-
-.character-level[b-qo4i33znsx] {
-    position: absolute;
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 1;
-    padding: 2px 6px;
-    pointer-events: none;
-    z-index: 0;
-    color: #b0b0b0b0;    
+/* Its own row under the name and total, wrapping rather than clipping: a custom target can
+   weight all ten stats. */
+.cpc-focus[b-qo4i33znsx] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    margin-top: 3px;
 }
 
-.item-level[b-qo4i33znsx] {
-    position: absolute;
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 1;
-    padding: 2px 6px;
-    pointer-events: none;
-    z-index: 0;
-    color: #f0f0f0c0;
-
-    text-shadow: 0 2px 3px rgba(0,0,0,.9), /* readability */
-    0 0 5px rgba(80,255,120,.95); /* glow */
+.cpc-chip[b-qo4i33znsx] {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 4px;
+    border-radius: 5px;
+    border: 1px solid var(--border-default);
+    background: rgba(127,127,127,0.10);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--text-secondary);
 }
 
-.item-location[b-qo4i33znsx] {
-    position: absolute;
-    font-size: 14px;
-    font-weight: 400;
-    max-width:200px;
-    white-space: wrap;
-    line-height: 1;
-    padding: 2px 6px;
-    pointer-events: none;
-    z-index: 0;
-    color: #f0f0f080;    
+.cpc-chip img[b-qo4i33znsx] {
+    width: 14px;
+    height: 14px;
+    object-fit: contain;
+    display: block;
 }
-/* Matches .character-level: same weight, size and muted tone, so the two panel captions read
-   as a pair. */
-.equipped-total[b-qo4i33znsx] {
-    position: absolute;
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 1;
-    padding: 2px 6px;
-    pointer-events: auto;
-    z-index: 0;
-    color: #b0b0b0b0;
+
+/* Blue is "upgrade levels" throughout the app, so the expected level is never read as a
+   stat weight. */
+.cpc-chip--level[b-qo4i33znsx] {
+    color: #1a5fb4;
+    font-weight: 650;
+}
+
+.cpc-total[b-qo4i33znsx] {
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+/* ---- stats ---- */
+
+.cpc-stats[b-qo4i33znsx] {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    background: var(--bg-surface-sunken);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 5px 6px;
+}
+
+.cpc-group[b-qo4i33znsx] {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+}
+
+.cpc-grouplabel[b-qo4i33znsx] {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    text-align: right;
+}
+
+/* Four equal columns whatever the group holds, so the Ability pair lines up
+   under the first two Hero stats rather than stretching across the row. */
+.cpc-groupcells[b-qo4i33znsx] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+}
+
+.cpc-cell[b-qo4i33znsx] {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 1px 4px;
+    border-radius: 4px;
+}
+
+.cpc-cell:hover[b-qo4i33znsx] {
+    background: var(--bg-surface-hover);
+}
+
+.cpc-cellicon[b-qo4i33znsx] {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 26px;
+    object-fit: contain;
+    opacity: 0.95;
+}
+
+.cpc-celltext[b-qo4i33znsx] {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+    min-width: 0;
+}
+
+.cpc-celllabel[b-qo4i33znsx] {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
     white-space: nowrap;
 }
 
-/* ===== Per-slot lock ===== */
+/* The shared .stat-val is absolutely positioned for the artwork panel. Here it
+   is just the second line of its cell. */
+.stat-val[b-qo4i33znsx] {
+    position: static;
+    transform: none;
+    padding: 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-shadow: none;
+    justify-content: flex-start;
+    min-height: 17px;
+}
 
-/* Invisible until you hover the slot, so ten padlocks don't compete with the gear art.
-   Once locked it stays lit at all times - that state has to be readable at a glance. */
+.stat-val.resist[b-qo4i33znsx] {
+    font-size: 17px;
+}
+
+.stat-val.negative-stat[b-qo4i33znsx] {
+    color: #d24b4b;
+    text-shadow: none;
+}
+
+.stat-val.hover[b-qo4i33znsx] {
+    color: #1f9e4d;
+}
+
+.stat-val.hover.negative-stat[b-qo4i33znsx] {
+    color: #d24b4b;
+}
+
+/* ---- gear grid ---- */
+
+.cpc-gear[b-qo4i33znsx] {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.cpc-slot[b-qo4i33znsx] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-width: 0;
+    padding: 4px 2px 3px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    background: var(--bg-surface-raised);
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.cpc-slot:hover[b-qo4i33znsx] {
+    background: var(--bg-surface-hover);
+}
+
+.cpc-slot--empty[b-qo4i33znsx] {
+    background: transparent;
+    border-style: dashed;
+}
+
+.cpc-slot-art[b-qo4i33znsx] {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    cursor: pointer;
+}
+
+.cpc-slot-frame[b-qo4i33znsx] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    opacity: 0.85;
+}
+
+.cpc-slot--empty .cpc-slot-frame[b-qo4i33znsx] {
+    opacity: 0.3;
+}
+
+.cpc-slot-icon[b-qo4i33znsx] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: brightness(1.2) contrast(1.05) saturate(1.3);
+}
+
+/* Two lines, then ellipsis. The cell has a fixed share of the grid, so a long
+   name is clipped inside its own box instead of running over its neighbour. */
+.cpc-slot-name[b-qo4i33znsx] {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    color: var(--text-primary);
+    width: 100%;
+    height: 2.3em;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    word-break: break-word;
+}
+
+.cpc-slot--empty .cpc-slot-name[b-qo4i33znsx] {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.cpc-slot-rating[b-qo4i33znsx] {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px;
+    line-height: 1;
+    min-height: 11px;
+}
+
+/* Upgrade level sits ahead of the score and is deliberately quieter: it qualifies the
+   number next to it rather than competing with it. */
+.cpc-slot-upg[b-qo4i33znsx] {
+    font-weight: 500;
+    font-size: 10px;
+    color: var(--text-muted);
+}
+
+.cpc-slot-score[b-qo4i33znsx] {
+    font-weight: 700;
+    color: var(--text-tertiary);
+}
+
+/* Slots this hero class does not have. Distinct from an empty slot: nothing can ever go
+   here, so the cell is dimmed and the lock / copy affordances are dropped entirely. */
+.cpc-slot--invalid[b-qo4i33znsx] {
+    border-style: solid;
+    border-color: var(--border-subtle);
+    background: transparent;
+    opacity: 0.55;
+}
+
+.cpc-slot--invalid:hover[b-qo4i33znsx] {
+    background: transparent;
+}
+
+.cpc-slot--invalid .cpc-slot-art[b-qo4i33znsx] {
+    cursor: default;
+}
+
+.cpc-slot--invalid .cpc-slot-name[b-qo4i33znsx] {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.cpc-slot-invalid-icon[b-qo4i33znsx] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 4;
+    opacity: 0.5;
+    pointer-events: auto;
+}
+
+/* Quality is a top edge on the cell rather than a full ring, so ten of them in
+   a row read as a palette instead of ten competing glows. */
+.cpc-slot.tier-mythical[b-qo4i33znsx]        { border-top: 3px solid var(--color-mythical); }
+.cpc-slot.tier-transcendent[b-qo4i33znsx]    { border-top: 3px solid var(--color-transcendent); }
+.cpc-slot.tier-supreme[b-qo4i33znsx]         { border-top: 3px solid var(--color-supreme); }
+.cpc-slot.tier-ult90[b-qo4i33znsx]           { border-top: 3px solid var(--color-ultimate); }
+.cpc-slot.tier-ult93[b-qo4i33znsx]           { border-top: 3px solid var(--color-ultimate93); }
+.cpc-slot.tier-ultplus[b-qo4i33znsx]         { border-top: 3px solid var(--color-ultimate-plus); }
+.cpc-slot.tier-ultplusplus[b-qo4i33znsx]     { border-top: 3px solid var(--color-ultimate-plus-plus); }
+
+/* Both corner buttons stay invisible until the slot is hovered, so ten padlocks don't
+   compete with the gear art. */
+.cpc-slot:hover .equip-lock[b-qo4i33znsx],
+.cpc-slot:hover .equip-copyname[b-qo4i33znsx] {
+    opacity: 0.85;
+}
+
+.cpc-slot.equip--changed[b-qo4i33znsx] {
+    background: rgba(64, 214, 122, 0.18);
+    border-color: rgba(64, 214, 122, 0.9);
+    box-shadow: 0 0 0 1px rgba(64, 214, 122, 0.7);
+}
+
+.cpc-slot.equip--locked[b-qo4i33znsx] {
+    background: rgba(232, 165, 42, 0.16);
+    border-color: rgba(232, 165, 42, 0.9);
+    box-shadow: 0 0 0 1px rgba(232, 165, 42, 0.7);
+}
+
+/* ---- hover footer ---- */
+
+/* Reserves its height whether or not anything is hovered, so the panel does not
+   jump as the pointer crosses the gear grid. */
+.cpc-footer[b-qo4i33znsx] {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-height: 15px;
+    font-size: 11px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.cpc-foot-name[b-qo4i33znsx] {
+    font-weight: 700;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cpc-foot-loc[b-qo4i33znsx] {
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+
+/* ===== Per-slot lock and copy-name buttons ===== */
+
+
+/* Positioned against .cpc-slot-art. Locked stays lit at all times, hovered or not - that
+   state has to be readable at a glance across ten slots. */
 .equip-lock[b-qo4i33znsx] {
     position: absolute;
     left: -7px;
@@ -369,8 +441,7 @@
     opacity: 0.55;
 }
 
-.equip:hover .equip-lock[b-qo4i33znsx] {
-    opacity: 0.85;
+    opacity: 0.85;[b-qo4i33znsx]
 }
 
 .equip-lock:hover[b-qo4i33znsx] {
@@ -384,8 +455,8 @@
 }
 
 /* ===== Per-slot "copy name" =====
-   Same treatment as .equip-lock (hidden until the slot is hovered) but pinned to the
-   top-right corner so the two never overlap. */
+   Same treatment as .equip-lock but pinned to the top-right corner so the two never
+   overlap. */
 .equip-copyname[b-qo4i33znsx] {
     position: absolute;
     right: -7px;
@@ -413,8 +484,7 @@
     opacity: 0.55;
 }
 
-.equip:hover .equip-copyname[b-qo4i33znsx] {
-    opacity: 0.85;
+    opacity: 0.85;[b-qo4i33znsx]
 }
 
 .equip-copyname:hover[b-qo4i33znsx] {
@@ -448,410 +518,6 @@
 
 .equip-lock--on img[b-qo4i33znsx] {
     opacity: 1;
-}
-
-.equip--locked[b-qo4i33znsx] {
-    background: rgba(232, 165, 42, 0.14);
-    box-shadow: 0 0 0 2px rgba(232, 165, 42, 0.9), 0 0 10px 2px rgba(232, 165, 42, 0.4);
-}
-
-.equip--locked:hover[b-qo4i33znsx] {
-    background: rgba(232, 165, 42, 0.24);
-}
-
-/* ============================================================================
-   COMPACT PANEL LAYOUT
-   ----------------------------------------------------------------------------
-   An alternative to the absolute-positioned game-art panel above. Nothing here
-   is positioned against a background image: the panel is a plain column of
-   header / stats / gear / hover-footer, so it shrinks to its content instead of
-   reserving 835x550 of artwork. Every gear slot is a fixed-width grid cell,
-   which is what stops the item name tags from overlapping each other.
-   ============================================================================ */
-
-.cp-compact[b-qo4i33znsx] {
-    height: auto;
-    width: 560px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 8px 10px 6px;
-    border-radius: 8px;
-    box-shadow: var(--shadow-sm);
-    box-sizing: border-box;
-}
-
-/* ---- header ---- */
-
-.cp-compact .cpc-header[b-qo4i33znsx] {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-}
-
-.cp-compact .cpc-heroicon[b-qo4i33znsx] {
-    width: 48px;
-    height: 48px;
-    object-fit: contain;
-    filter: brightness(1.15) saturate(1.15);
-}
-
-.cp-compact .cpc-ident[b-qo4i33znsx] {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-}
-
-.cp-compact .cpc-selects[b-qo4i33znsx] {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-}
-
-.cp-compact .cpc-subline[b-qo4i33znsx] {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    font-size: 12px;
-    color: var(--text-tertiary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.cp-compact .cpc-total[b-qo4i33znsx] {
-    font-weight: 700;
-    color: var(--text-secondary);
-}
-
-.cp-compact .cpc-actions[b-qo4i33znsx] {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.cp-compact .cpc-actions .btn[b-qo4i33znsx] {
-    font: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    min-height: 22px;
-    padding: 2px 10px;
-    border-radius: 999px;
-    cursor: pointer;
-    white-space: nowrap;
-    background: linear-gradient(to bottom, rgba(195,190,255,1), rgba(135,125,255,1));
-    border: 1px solid rgba(45, 35, 90, 0.25);
-    color: rgba(20, 15, 10, 0.86);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.75);
-    transition: background 90ms ease, box-shadow 90ms ease, transform 90ms ease;
-}
-
-.cp-compact .cpc-actions .btn:hover[b-qo4i33znsx] {
-    background: linear-gradient(to bottom, rgba(235,232,255,1), rgba(255,255,255,0.9));
-}
-
-.cp-compact .cpc-actions .btn:active[b-qo4i33znsx] {
-    transform: translateY(1px);
-}
-
-/* ---- stats ---- */
-
-.cp-compact .cpc-stats[b-qo4i33znsx] {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    background: var(--bg-surface-sunken);
-    border: 1px solid var(--border-subtle);
-    border-radius: 6px;
-    padding: 5px 6px;
-}
-
-.cp-compact .cpc-group[b-qo4i33znsx] {
-    display: grid;
-    grid-template-columns: 46px minmax(0, 1fr);
-    align-items: center;
-    gap: 6px;
-}
-
-.cp-compact .cpc-grouplabel[b-qo4i33znsx] {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    text-align: right;
-}
-
-/* Four equal columns whatever the group holds, so the Ability pair lines up
-   under the first two Hero stats rather than stretching across the row. */
-.cp-compact .cpc-groupcells[b-qo4i33znsx] {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 3px;
-}
-
-.cp-compact .cpc-cell[b-qo4i33znsx] {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    padding: 1px 4px;
-    border-radius: 4px;
-}
-
-.cp-compact .cpc-cell:hover[b-qo4i33znsx] {
-    background: var(--bg-surface-hover);
-}
-
-.cp-compact .cpc-cellicon[b-qo4i33znsx] {
-    width: 26px;
-    height: 26px;
-    flex: 0 0 26px;
-    object-fit: contain;
-    opacity: 0.95;
-}
-
-.cp-compact .cpc-celltext[b-qo4i33znsx] {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.05;
-    min-width: 0;
-}
-
-.cp-compact .cpc-celllabel[b-qo4i33znsx] {
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    color: var(--text-muted);
-    white-space: nowrap;
-}
-
-/* The shared .stat-val is absolutely positioned for the artwork panel. Here it
-   is just the second line of its cell. */
-.cp-compact .stat-val[b-qo4i33znsx] {
-    position: static;
-    transform: none;
-    padding: 0;
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--text-primary);
-    text-shadow: none;
-    justify-content: flex-start;
-    min-height: 17px;
-}
-
-.cp-compact .stat-val.resist[b-qo4i33znsx] {
-    font-size: 17px;
-}
-
-.cp-compact .stat-val.negative-stat[b-qo4i33znsx] {
-    color: #d24b4b;
-    text-shadow: none;
-}
-
-.cp-compact .stat-val.hover[b-qo4i33znsx] {
-    color: #1f9e4d;
-}
-
-.cp-compact .stat-val.hover.negative-stat[b-qo4i33znsx] {
-    color: #d24b4b;
-}
-
-/* ---- gear grid ---- */
-
-.cp-compact .cpc-gear[b-qo4i33znsx] {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
-}
-
-.cp-compact .cpc-slot[b-qo4i33znsx] {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1px;
-    min-width: 0;
-    padding: 4px 2px 3px;
-    border: 1px solid var(--border-subtle);
-    border-radius: 6px;
-    background: var(--bg-surface-raised);
-    transition: background 0.12s ease, border-color 0.12s ease;
-}
-
-.cp-compact .cpc-slot:hover[b-qo4i33znsx] {
-    background: var(--bg-surface-hover);
-}
-
-.cp-compact .cpc-slot--empty[b-qo4i33znsx] {
-    background: transparent;
-    border-style: dashed;
-}
-
-.cp-compact .cpc-slot-art[b-qo4i33znsx] {
-    position: relative;
-    width: 56px;
-    height: 56px;
-    cursor: pointer;
-}
-
-.cp-compact .cpc-slot-frame[b-qo4i33znsx] {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    pointer-events: none;
-    opacity: 0.85;
-}
-
-.cp-compact .cpc-slot--empty .cpc-slot-frame[b-qo4i33znsx] {
-    opacity: 0.3;
-}
-
-.cp-compact .cpc-slot-icon[b-qo4i33znsx] {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    filter: brightness(1.2) contrast(1.05) saturate(1.3);
-}
-
-/* Two lines, then ellipsis. The cell has a fixed share of the grid, so a long
-   name is clipped inside its own box instead of running over its neighbour. */
-.cp-compact .cpc-slot-name[b-qo4i33znsx] {
-    font-size: 10.5px;
-    font-weight: 600;
-    line-height: 1.15;
-    text-align: center;
-    color: var(--text-primary);
-    width: 100%;
-    height: 2.3em;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    word-break: break-word;
-}
-
-.cp-compact .cpc-slot--empty .cpc-slot-name[b-qo4i33znsx] {
-    color: var(--text-muted);
-    font-weight: 500;
-}
-
-.cp-compact .cpc-slot-rating[b-qo4i33znsx] {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 4px;
-    font-size: 11px;
-    line-height: 1;
-    min-height: 11px;
-}
-
-/* Upgrade level sits ahead of the score and is deliberately quieter: it qualifies the
-   number next to it rather than competing with it. */
-.cp-compact .cpc-slot-upg[b-qo4i33znsx] {
-    font-weight: 500;
-    font-size: 10px;
-    color: var(--text-muted);
-}
-
-.cp-compact .cpc-slot-score[b-qo4i33znsx] {
-    font-weight: 700;
-    color: var(--text-tertiary);
-}
-
-/* Slots this hero class does not have. Distinct from an empty slot: nothing can ever go
-   here, so the cell is dimmed and the lock / copy affordances are dropped entirely. */
-.cp-compact .cpc-slot--invalid[b-qo4i33znsx] {
-    border-style: solid;
-    border-color: var(--border-subtle);
-    background: transparent;
-    opacity: 0.55;
-}
-
-.cp-compact .cpc-slot--invalid:hover[b-qo4i33znsx] {
-    background: transparent;
-}
-
-.cp-compact .cpc-slot--invalid .cpc-slot-art[b-qo4i33znsx] {
-    cursor: default;
-}
-
-.cp-compact .cpc-slot--invalid .cpc-slot-name[b-qo4i33znsx] {
-    color: var(--text-muted);
-    font-weight: 500;
-}
-
-.cp-compact .cpc-slot-invalid-icon[b-qo4i33znsx] {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    z-index: 4;
-    opacity: 0.5;
-    pointer-events: auto;
-}
-
-/* Quality is a top edge on the cell rather than a full ring, so ten of them in
-   a row read as a palette instead of ten competing glows. */
-.cp-compact .cpc-slot.tier-mythical[b-qo4i33znsx]        { border-top: 3px solid var(--color-mythical); }
-.cp-compact .cpc-slot.tier-transcendent[b-qo4i33znsx]    { border-top: 3px solid var(--color-transcendent); }
-.cp-compact .cpc-slot.tier-supreme[b-qo4i33znsx]         { border-top: 3px solid var(--color-supreme); }
-.cp-compact .cpc-slot.tier-ult90[b-qo4i33znsx]           { border-top: 3px solid var(--color-ultimate); }
-.cp-compact .cpc-slot.tier-ult93[b-qo4i33znsx]           { border-top: 3px solid var(--color-ultimate93); }
-.cp-compact .cpc-slot.tier-ultplus[b-qo4i33znsx]         { border-top: 3px solid var(--color-ultimate-plus); }
-.cp-compact .cpc-slot.tier-ultplusplus[b-qo4i33znsx]     { border-top: 3px solid var(--color-ultimate-plus-plus); }
-
-/* The lock and copy-name buttons hang off .equip in the artwork panel; give
-   them the same reveal-on-hover behaviour here. */
-.cp-compact .cpc-slot:hover .equip-lock[b-qo4i33znsx],
-.cp-compact .cpc-slot:hover .equip-copyname[b-qo4i33znsx] {
-    opacity: 0.85;
-}
-
-.cp-compact .cpc-slot.equip--changed[b-qo4i33znsx] {
-    background: rgba(64, 214, 122, 0.18);
-    border-color: rgba(64, 214, 122, 0.9);
-    box-shadow: 0 0 0 1px rgba(64, 214, 122, 0.7);
-}
-
-.cp-compact .cpc-slot.equip--locked[b-qo4i33znsx] {
-    background: rgba(232, 165, 42, 0.16);
-    border-color: rgba(232, 165, 42, 0.9);
-    box-shadow: 0 0 0 1px rgba(232, 165, 42, 0.7);
-}
-
-/* ---- hover footer ---- */
-
-/* Reserves its height whether or not anything is hovered, so the panel does not
-   jump as the pointer crosses the gear grid. */
-.cp-compact .cpc-footer[b-qo4i33znsx] {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    min-height: 15px;
-    font-size: 11px;
-    color: var(--text-tertiary);
-    white-space: nowrap;
-    overflow: hidden;
-}
-
-.cp-compact .cpc-foot-name[b-qo4i33znsx] {
-    font-weight: 700;
-    color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.cp-compact .cpc-foot-loc[b-qo4i33znsx] {
-    margin-left: auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 /* /FilterChips.razor.rz.scp.css */
 /* =========================
@@ -2822,7 +2488,7 @@ th.dps-type-cell .th-center[b-yrayc6w7vb] {
 
 .top-pane[b-yrayc6w7vb] {
     display: grid;
-    grid-template-columns: 1fr 550px auto; /* title left, load panel, data box right */
+    grid-template-columns: 1fr 550px; /* title + actions left, load panel right */
     gap: 12px;
     align-items: center; /* vertically centre the title against the load card */
 }
@@ -2886,22 +2552,6 @@ th.dps-type-cell .th-center[b-yrayc6w7vb] {
     .top-pane[b-yrayc6w7vb] {
         grid-template-columns: 1fr;
     }
-}
-
-/* ===== DDGO data bundle box (import/export) =====
-   The look comes entirely from .dz2-card-loaded / .dz2-filename / .dz2-actions so
-   it stays identical to the save-file card. Only sizing is set here. */
-.ddgo-data-box[b-yrayc6w7vb] {
-    box-sizing: border-box;
-    /* Inherits .top-pane's align-items: center. Not stretched: the neighbouring
-       grid item is the outer .dropzone wrapper (its own padding + margins), so
-       stretching would make this box taller than the card it should match. */
-}
-
-/* Status can hold a long filename; wrap it rather than stretch the auto column. */
-.ddgo-data-box .ddgo-data-status[b-yrayc6w7vb] {
-    max-width: 320px;
-    overflow-wrap: anywhere;
 }
 
 .info-pane[b-yrayc6w7vb] {
@@ -3537,23 +3187,6 @@ live-btn[b-yrayc6w7vb] {
    Slim Utility Row
    ========================= */
 
-.utility-row[b-yrayc6w7vb] {
-    display: inline-flex;
-    align-items: flex-start;
-    width: auto;
-    gap: 12px;
-    padding: 8px 12px;
-    font-size: 13px;
-    color: var(--text-secondary);
-    background-color: var(--utility-bg);
-    border-bottom: 1px solid var(--border-default);
-}
-
-.utility-label[b-yrayc6w7vb] {
-    opacity: 0.7;
-    font-size: 16px; /* Slightly larger for the gear icon */
-}
-
 .utility-toggle[b-yrayc6w7vb] {
     display: inline-flex;
     align-items: center;
@@ -3563,56 +3196,6 @@ live-btn[b-yrayc6w7vb] {
     font-weight: 500;
 }
 
-
-.utility-row .tool-filter[b-yrayc6w7vb] {
-    position: static; /* Reset from absolute */
-    opacity: 1; /* Reset from 0 */
-    pointer-events: auto; /* Re-enable clicking */
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-    accent-color: var(--accent-check);
-}
-
-.utility-sep[b-yrayc6w7vb] {
-    opacity: 0.3;
-    margin: 0 4px;
-}
-
-.utility-zoom-row[b-yrayc6w7vb] {
-    margin-top: 3px;
-    gap: 6px;
-    align-items: center; /* align to slider bottom */
-}
-
-.utility-zoom-wrap[b-yrayc6w7vb] {
-    position: relative;
-    width: 80px;
-    padding-top: 0px; /* room for the floating label */
-}
-
-.utility-zoom-wrap input[type="range"][b-yrayc6w7vb] {
-    width: 100%;
-    margin: 0;
-    display: block;
-    accent-color: var(--accent-check);
-    cursor: pointer;
-}
-
-.utility-zoom-pct[b-yrayc6w7vb] {
-    position: absolute;
-    top: 12px; /* sits just above the track */
-    left: calc(var(--zoom-pos) * (100% - 16px) + 8px);
-    transform: translateX(-50%);
-    font-size: 11px;
-    font-weight: 600;
-    opacity: 0.85;
-    white-space: nowrap;
-    pointer-events: none;
-    padding: 1px 5px;
-    border-radius: 4px;
-    line-height: 1.5;
-}
 
 .utility-spacer[b-yrayc6w7vb] {
     flex: 1;
@@ -3678,6 +3261,101 @@ live-btn[b-yrayc6w7vb] {
     background: var(--bg-surface);
 }
 
+/* ===== Loaded save-file card ===== */
+
+/* Drop target and its manual equivalent side by side rather than stacked, which is what was
+   making the card tall. */
+.dz2-body[b-yrayc6w7vb] {
+    display: flex;
+    align-items: stretch;
+    gap: 14px;
+}
+
+/* The drop affordance in the loaded state. Dashed, like the pre-load .dz2-drop, so the two
+   states read as the same target rather than "a form" and then "a receipt". */
+.dz2-live[b-yrayc6w7vb] {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 2px dashed var(--border-strong);
+    border-radius: 10px;
+    padding: 8px 12px;
+    background: rgba(127,127,127,0.05);
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+/* The rule is the separator - a real border rather than an <hr>, so it stretches to whichever
+   column is taller. */
+.dz2-manual[b-yrayc6w7vb] {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 5px;
+    padding-left: 14px;
+    border-left: 1px solid var(--border-default);
+}
+
+.dz2-manual-label[b-yrayc6w7vb] {
+    font-size: 0.75rem;
+    opacity: 0.6;
+    white-space: nowrap;
+    margin-bottom: 1px;
+}
+
+.dz2-manual .dz2-btn[b-yrayc6w7vb] {
+    justify-content: center;
+}
+
+.dz2-live.over[b-yrayc6w7vb] {
+    border-color: rgba(40,120,255,0.75);
+    background: rgba(40,120,255,0.10);
+}
+
+.dz2-live-file[b-yrayc6w7vb] {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    min-width: 0;
+}
+
+.dz2-live-icon[b-yrayc6w7vb] {
+    opacity: 0.7;
+    font-size: 0.95rem;
+}
+
+.dz2-live-name[b-yrayc6w7vb] {
+    font-size: 1.05rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dz2-live-hint[b-yrayc6w7vb] {
+    margin-top: 5px;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Replaces the file details while a drag is in progress, so the card visibly becomes a
+   target instead of merely tinting. Same height as the resting content it stands in for. */
+.dz2-live-drop[b-yrayc6w7vb] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 62px;
+    font-size: 1.05rem;
+    font-weight: 650;
+    color: rgba(30,95,200,0.95);
+}
+
+.dz2-live-arrow[b-yrayc6w7vb] {
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
 .dz2-title[b-yrayc6w7vb] {
     display: inline-flex;
     align-items: center;
@@ -3703,11 +3381,6 @@ live-btn[b-yrayc6w7vb] {
     letter-spacing: 0.12em;
     opacity: 0.55;
     margin-bottom: 4px;
-}
-
-.dz2-filename[b-yrayc6w7vb] {
-    font-size: 1.4rem;
-    font-weight: 650;
 }
 
 .dz2-sub[b-yrayc6w7vb] {
@@ -3823,6 +3496,22 @@ live-btn[b-yrayc6w7vb] {
     border-color: rgba(0,0,0,0.5);
 }
 
+/* Secondary actions that should not compete with Load/reload: no min-width floor and a
+   tighter box, so the button is only as wide as its content. */
+.dz2-btn-slim[b-yrayc6w7vb] {
+    min-width: 0;
+    padding: 4px 10px;
+    gap: 6px;
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.dz2-btn-logo[b-yrayc6w7vb] {
+    height: 15px;
+    width: auto;
+    display: block;
+}
+
 .dz2-help[b-yrayc6w7vb] {
     margin-top: 14px;
     background: transparent;
@@ -3874,6 +3563,12 @@ live-btn[b-yrayc6w7vb] {
     flex-wrap: wrap;
 }
 
+.dz2-actions-group[b-yrayc6w7vb] {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
     /* Size to content (drop the 100px floor) and keep labels on one line so all
        the actions pack onto a single row. */
     .dz2-actions .dz2-btn[b-yrayc6w7vb] {
@@ -3895,11 +3590,6 @@ live-btn[b-yrayc6w7vb] {
     letter-spacing: 0.08em;
     font-size: 0.7rem;
     opacity: 0.6;
-}
-
-.dz2-filename[b-yrayc6w7vb] {
-    font-weight: 500;
-    font-size: 1.35rem; /* no longer headline-sized */
 }
 
 .dz2-meta[b-yrayc6w7vb] {
@@ -4061,21 +3751,26 @@ live-btn[b-yrayc6w7vb] {
     align-items: flex-start;
 }
 
+/* "Panels per row" is a width division, not a zoom: CharacterRowStyle sets --panel-slot-w
+   to (100% - gaps) / N on the row and each slot claims its share, so N panels fill the row
+   exactly. Without that variable ("Auto") the panel sits at its natural width and the row
+   wraps.
+
+   Capped because the internals stop making sense when stretched: at one panel per row on a
+   1920 screen an uncapped slot would be ~1900px, with five 56px gear icons floating in cells
+   380px wide - the empty-space problem this layout was built to solve. */
 .panel-slot[b-yrayc6w7vb] {
     position: relative;
     flex: 0 0 auto;
-    width: 835px;
+    box-sizing: border-box;
+    width: var(--panel-slot-w, 560px);
+    min-width: 360px;
+    max-width: 900px;
     border: 2px solid transparent;
     border-radius: 6px;
     transition: border-color 0.15s ease;
     display: flex;
     flex-direction: column;
-}
-
-/* The compact CharacterPanel sizes itself; the slot only has to stop reserving the
-   835px the paper-doll artwork needs. */
-.panel-slot--compact[b-yrayc6w7vb] {
-    width: auto;
 }
 
 .panel-active[b-yrayc6w7vb] {
@@ -4085,10 +3780,64 @@ live-btn[b-yrayc6w7vb] {
 .panel-controls[b-yrayc6w7vb] {
     order: -1;
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
     gap: 6px;
     padding: 0 2px 4px;
+}
+
+.panel-controls-group[b-yrayc6w7vb] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Per-panel actions, sharing the round 28px shape of .panel-remove-btn so the whole strip
+   reads as one row of controls. */
+.panel-icon-btn[b-yrayc6w7vb] {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.7;
+    transition: opacity 0.15s, background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.panel-icon-btn:hover[b-yrayc6w7vb] {
+    opacity: 1;
+    background: var(--bg-surface-hover);
+    border-color: var(--accent-check);
+    color: var(--text-primary);
+}
+
+.panel-icon-btn svg[b-yrayc6w7vb] {
+    width: 15px;
+    height: 15px;
+    display: block;
+}
+
+.panel-icon-btn:active[b-yrayc6w7vb] {
+    transform: translateY(1px);
+}
+
+/* Equip Best is the one you actually reach for; the others are situational. */
+.panel-icon-btn--best[b-yrayc6w7vb] {
+    opacity: 0.85;
+    color: #b8860b;
+}
+
+.panel-icon-btn--best:hover[b-yrayc6w7vb] {
+    background: rgba(232, 165, 42, 0.16);
+    border-color: rgba(232, 165, 42, 0.9);
+    color: #b8860b;
 }
 
 .panel-lock[b-yrayc6w7vb] {
@@ -4198,6 +3947,7 @@ live-btn[b-yrayc6w7vb] {
 }
 
 
+/* Gold: equipped on any open hero. */
 .row-highlight[b-yrayc6w7vb] {
     position: absolute;
     left: 0;
@@ -4205,17 +3955,7 @@ live-btn[b-yrayc6w7vb] {
     pointer-events: none;
     will-change: transform, height;
     z-index: 1;
-}
-
-/* Gold: equipped on the hero you have selected. */
-.row-highlight-active[b-yrayc6w7vb] {
     background: linear-gradient( to bottom, rgba(255, 215, 0, 0.55) 0%, rgba(255, 200, 0, 0.25) 45%, rgba(255, 180, 0, 0.0) 100% );
-}
-
-/* Cool slate, and weaker: equipped on some other open hero. Different hue rather than just a
-   lower opacity, so the two are told apart at a glance instead of by brightness. */
-.row-highlight-other[b-yrayc6w7vb] {
-    background: linear-gradient( to bottom, rgba(110, 170, 255, 0.34) 0%, rgba(110, 170, 255, 0.15) 45%, rgba(110, 170, 255, 0.0) 100% );
 }
 
 .overlay-layer[b-yrayc6w7vb] {
@@ -4677,10 +4417,6 @@ table.grid.compact-table td.cell-name[b-yrayc6w7vb]
 
 /* Measured to work out the zoom that fits N hero panels across; must stay full width and
    unzoomed itself. */
-.character-row-wrap[b-yrayc6w7vb] {
-    width: 100%;
-}
-
 .panel-priority[b-yrayc6w7vb] {
     display: flex;
     align-items: center;
@@ -4713,8 +4449,23 @@ table.grid.compact-table td.cell-name[b-yrayc6w7vb]
 }
 
 /* ===== Auto Equip All report ===== */
-.auto-equip-btn[b-yrayc6w7vb] {
-    margin-left: 8px;
+/* Otherwise a plain .settings-btn, sitting beside it in .top-tools. */
+.autoequip-btn[b-yrayc6w7vb] {
+    font-weight: 700;
+}
+
+.autoequip-btn:disabled[b-yrayc6w7vb] {
+    cursor: default;
+    opacity: 0.7;
+}
+
+/* Amber, like the Equip Best star on every hero panel - this is that same action run across
+   all of them. */
+.autoequip-star[b-yrayc6w7vb] {
+    width: 15px;
+    height: 15px;
+    display: block;
+    color: #b8860b;
 }
 
 .aer-backdrop[b-yrayc6w7vb] {
@@ -5189,6 +4940,177 @@ table.grid.compact-table td.cell-name[b-yrayc6w7vb]
 .aer-btn:disabled[b-yrayc6w7vb] {
     opacity: 0.6;
     cursor: default;
+}
+
+/* ============================================================================
+   SETTINGS DIALOG
+   ----------------------------------------------------------------------------
+   Replaces the always-on utility row and the DDGO data box. Both occupied
+   permanent screen space for things touched once, and the data box's Import
+   button sat next to the .dun drop zone where it read as "import your save".
+   ============================================================================ */
+
+.top-tools[b-yrayc6w7vb] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.settings-btn[b-yrayc6w7vb] {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.settings-btn:hover[b-yrayc6w7vb] {
+    background: var(--bg-surface-hover);
+    border-color: var(--accent-check);
+    color: var(--text-primary);
+}
+
+.settings-btn-icon[b-yrayc6w7vb] {
+    font-size: 15px;
+    line-height: 1;
+}
+
+.settings-backdrop[b-yrayc6w7vb] {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.35);
+    z-index: 900;
+}
+
+.settings-panel[b-yrayc6w7vb] {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 901;
+    width: min(1040px, calc(100vw - 64px));
+    max-height: calc(100vh - 80px);
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+    outline: none;
+}
+
+.settings-head[b-yrayc6w7vb] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-default);
+}
+
+.settings-title[b-yrayc6w7vb] {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.settings-close[b-yrayc6w7vb] {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface-raised);
+    color: var(--text-secondary);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.settings-close:hover[b-yrayc6w7vb] {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+}
+
+/* One row of columns at 1920: the whole dialog is readable without scrolling, which is
+   the point of collapsing the bar into one place. */
+.settings-body[b-yrayc6w7vb] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 18px;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.settings-section[b-yrayc6w7vb] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+}
+
+.settings-h[b-yrayc6w7vb] {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border-subtle);
+    width: 100%;
+}
+
+.settings-panel .utility-toggle[b-yrayc6w7vb],
+.settings-panel .utility-select[b-yrayc6w7vb] {
+    font-size: 13.5px;
+    color: var(--text-secondary);
+}
+
+.settings-panel .utility-select[b-yrayc6w7vb] {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.settings-panel .tool-filter[b-yrayc6w7vb] {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--accent-check);
+}
+
+.settings-note[b-yrayc6w7vb] {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+.settings-actions[b-yrayc6w7vb] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+}
+
+.settings-panel .ddgo-data-status[b-yrayc6w7vb] {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-size: 11.5px;
 }
 /* /RadioSelect.razor.rz.scp.css */
 

@@ -104,13 +104,34 @@
         return true;
     }
 
-    async function readFileAndSend(dotNetRef, file) {
-        const buf = await file.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        await idbSet(LAST_DUN_BYTES_KEY, buf);
-        await idbSet(LAST_FILENAME_KEY, file.name);
+    // The picked file, its name and (when the browser gave us one) its handle, held until
+    // .NET confirms it actually parsed. These used to be written to IndexedDB the moment the
+    // file was read, before anything had looked at the bytes - so dropping a file that was
+    // not a .dun overwrote the cached save with garbage, and the next page load restored
+    // that garbage, failed, and dropped the user back on the landing page.
+    let pendingFile = null;
 
-        await dotNetRef.invokeMethodAsync("OnFileDropped", file.name, bytes);
+    async function readFileAndSend(dotNetRef, file, handle) {
+        const buf = await file.arrayBuffer();
+        pendingFile = { buf, name: file.name, handle: handle || null };
+
+        await dotNetRef.invokeMethodAsync("OnFileDropped", file.name, new Uint8Array(buf));
+    }
+
+    // Called from .NET once the parse succeeded.
+    async function commitLastFile() {
+        if (!pendingFile) return;
+        const p = pendingFile;
+        pendingFile = null;
+
+        await idbSet(LAST_DUN_BYTES_KEY, p.buf);
+        await idbSet(LAST_FILENAME_KEY, p.name);
+        if (p.handle) await idbSet(LAST_HANDLE_KEY, p.handle);
+    }
+
+    // Called from .NET when it did not. Whatever was cached before stays cached.
+    function discardLastFile() {
+        pendingFile = null;
     }
 
     async function tryLoadCachedDunBytes() {
@@ -138,13 +159,11 @@
 
                 if (!handle) return false;
 
-                await idbSet(LAST_HANDLE_KEY, handle);
-
                 const ok = await ensureReadPermission(handle);
                 if (!ok) return false;
 
                 const file = await handle.getFile();
-                await readFileAndSend(dotNetRef, file);
+                await readFileAndSend(dotNetRef, file, handle);
                 return true;
             }
 
@@ -271,10 +290,9 @@
                 const handle = await tryGetDroppedFileHandle(e);
                 if (handle) {
                     try {
-                        await idbSet(LAST_HANDLE_KEY, handle);
                         if (await ensureReadPermission(handle)) {
                             const file = await handle.getFile();
-                            await readFileAndSend(dotNetRef, file);
+                            await readFileAndSend(dotNetRef, file, handle);
                             return;
                         }
                     } catch (err) {
@@ -330,6 +348,8 @@
         // Exposed so ddgoData.js can move the cached save file in and out of a
         // portable bundle without duplicating the DB name / key constants.
         idbGet,
+        commitLastFile,
+        discardLastFile,
         idbSet,
         idbDelete,
         IDB_KEYS: {

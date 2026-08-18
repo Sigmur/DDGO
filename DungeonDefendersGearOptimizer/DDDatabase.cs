@@ -424,21 +424,26 @@ public class DDDatabase
 
 
 
-	public async Task LoadFromDun(byte[] byteArray, ExportedTemplateDatabase db)
+	// Returns false if the bytes were rejected, in which case nothing already loaded
+	// has been touched and Status says why.
+	public async Task<bool> LoadFromDun(byte[] byteArray, ExportedTemplateDatabase db)
 	{
+		// Unpack BEFORE clearing anything. This used to wipe Heroes, Items and the folder
+		// lists first and only then look at the bytes, so dropping a file that was not a .dun
+		// left the app holding nothing - the rejection message read like a harmless pre-check
+		// while it had in fact already thrown the loaded save away.
+		MemoryStream? outputMemoryStream = UnpackUE3Archive(byteArray);
+
+		if (outputMemoryStream == null)
+			return false;   // Status carries the reason; IsReady and the loaded data are untouched.
+
 		IsReady = false;
-		Status = "Unloaded";
 		Heroes.Clear();
 		Items.Clear();
 		ItemBoxFolders.Clear();
 		ShopFolders.Clear();
 		SubfolderCount.Clear();
 		TemplateDB = db;
-
-		MemoryStream? outputMemoryStream = UnpackUE3Archive(byteArray);
-
-		if (outputMemoryStream == null)
-			return;
 
 		Status = "Unpacked UE3 Archive";
 		await Task.Yield();
@@ -453,7 +458,7 @@ public class DDDatabase
 		for (int i = 0; i < heroCount; i++)
 		{
 			DDHeroInfo hero = ReadHero(reader);
-			if (hero == null) { Status = "Load: Failed to parse heroes"; return; }
+			if (hero == null) { Status = "Load: Failed to parse heroes"; return false; }
 
 			int eCount = hero.EquipmentCount;
 			for (int j = 0; j < eCount; j++)
@@ -566,6 +571,7 @@ public class DDDatabase
 		int numHeroes = Heroes.Count;
 		Status = $"Successfully loaded {numHeroes} heroes and {numItems} items";
 		IsReady = true;
+		return true;
 	}
 
 	// ------------------ DERIVED DATA ----------------------

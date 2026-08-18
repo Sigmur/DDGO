@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "DDUP",
   "resources": {
-    "hash": "sha256-9U66N9IR8N8ZqF76sSQbEuRoCACiZhVU2XaYN9c6kCc=",
+    "hash": "sha256-6+gGpUX0g77caO/4ILkmEaTgdrgS2x7jkWkDWRKk8V0=",
     "jsModuleNative": {
       "dotnet.native.js": "sha256-sn/g61GjVPhViOYQDkq1OMlk0eyS9r2Hi0qgU2o0HIU="
     },
@@ -41,13 +41,13 @@
       "System.Private.Uri.wasm": "sha256-naBjXajZjTp9PHZCfXI8G2u4XA9LyoXB+L1xublPTHg=",
       "System.Runtime.InteropServices.JavaScript.wasm": "sha256-sAph4dbb+1zJQ7uJt0sd13Rhi9Mv1MZBn2Xy4vGOUW8=",
       "System.Runtime.InteropServices.wasm": "sha256-mn5Dyh3SczFhKkIKWvMtE6Hq9kFW2LQIPVkaZlk6xLI=",
-      "System.Runtime.wasm": "sha256-+DZiIH/YEOTOG7x/qQvizuYm56bV0eBbdmG1b5hrExI=",
+      "System.Runtime.wasm": "sha256-tnNJkvKVUiAfmgECH3V2DHatgyTzh7JPoLQA2ftC1G8=",
       "System.Text.Encodings.Web.wasm": "sha256-5xIfdb3xqbRMs5niQjI42ivLKmNjjwsMccGGi0fiexY=",
       "System.Text.Json.wasm": "sha256-tWkj54fxGUBhRpa1+T48+PaMdorc9fYaAUJEm7jrMgA=",
       "System.Text.RegularExpressions.wasm": "sha256-J1p/ZH6QiYBeCstTXgLbZ6tBna03UN6+826la/B4k4Q=",
       "System.Threading.wasm": "sha256-bMaKahHCWt+EINevgdolWUJK23TFgVlDCio7vyJi01g=",
-      "System.Private.CoreLib.wasm": "sha256-+BBBdav/jIiBobbHysuhOUo8pOuhlW5vlbKi9StSF34=",
-      "DDUP.wasm": "sha256-NbDmU/KC/fhFNSO1/9SLj5evm+q1cZhv+va2QE67+Zg="
+      "System.Private.CoreLib.wasm": "sha256-Eau2wshQsvncekN9DaW1CtSVi9rdBHOdsyKpVEk8UnM=",
+      "DDUP.wasm": "sha256-DAIixAvxyFKjgktotv9AsroiwVHUbjZgeLZYi5ccsLk="
     }
   },
   "cacheBootResources": true,

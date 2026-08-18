@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
     // Reports grid scroll geometry to .NET so it can render only the visible slice of rows.
     //
     // Everything is reported in the table's own (unzoomed) coordinate space. `.grid-zoom`
@@ -105,6 +105,19 @@
                 top: Math.max(0, target),
                 behavior: "smooth"
             });
+
+            // The row is now at the right offset *inside* the list, but the list itself sits
+            // below the hero panels and is usually off screen when the click came from one -
+            // scrolling only the inner container left the page looking like nothing happened.
+            // Skipped when the list is already mostly on screen, so clicking an item while
+            // looking at the list does not yank the page around.
+            const rect = scrollEl.getBoundingClientRect();
+            const viewportH = window.innerHeight || document.documentElement.clientHeight;
+            const onScreen = Math.min(rect.bottom, viewportH) - Math.max(rect.top, 0);
+
+            if (onScreen < Math.min(rect.height, viewportH) * 0.6) {
+                scrollEl.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
         },
 
         stop: (scrollEl) => {
