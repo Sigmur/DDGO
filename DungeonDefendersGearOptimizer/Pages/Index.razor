@@ -12,7 +12,10 @@
 <div class="top-pane">
     <div class="left-pane">
         <h1>Dungeon Defenders Gear Optimizer</h1>
-        <div class="build"><i>Based on Version 1.14 - May 30, 2026 | Fork version 1.2 - August 18, 2026</i></div>
+        @* "Fork" links to this fork's repo. The footer already links the original author's
+           git; this is the counterpart, and the version line is where someone looks to work
+           out which build they are actually running. *@
+        <div class="build"><i>Based on Version 1.14 - May 30, 2026 | <a class="build-link" href="https://github.com/Sigmur/DDGO" target="_blank" rel="noopener">Fork</a> version 1.3 - August 19, 2026</i></div>
         @* One entry point for everything you configure. Lives in the top pane rather than
            inside @_showContent so the bundle importer is reachable in a fresh browser, which
            is the whole reason that feature exists. *@
@@ -24,7 +27,9 @@
                 <button type="button" class="settings-btn autoequip-btn"
                         disabled="@_autoEquipRunning"
                         @onclick="RunAutoEquipAll"
-                        data-tooltip="Run Equip Best on every unlocked hero in Importance order, lowest number first. Each hero claims its gear before the next one is optimised. Nothing is applied until you accept the report.">
+                        data-tooltip="@(TagFilterActive
+                            ? $"Run Equip Best on the {VisiblePanelCount} hero(s) the tag filter is showing, in Importance order. Hidden heroes are left alone and keep their gear. Nothing is applied until you accept the report."
+                            : "Run Equip Best on every unlocked hero in Importance order, lowest number first. Each hero claims its gear before the next one is optimised. Nothing is applied until you accept the report.")">
                     @if (_autoEquipRunning)
                     {
                         <span class="aer-spin" aria-hidden="true"></span><span>Calculating…</span>
@@ -34,8 +39,25 @@
                         <svg class="autoequip-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                             <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
                         </svg>
-                        <span>Auto Equip All</span>
+                        <span>@(TagFilterActive ? $"Auto Equip Shown ({VisiblePanelCount})" : "Auto Equip All")</span>
                     }
+                </button>
+                @* Same reach problem the Auto Equip All button had: locking nine heroes one
+                   checkbox at a time meant scrolling the whole hero row. *@
+                <button type="button" class="settings-btn" @onclick="ToggleLockAllPanels"
+                        data-tooltip="@(TagFilterActive
+                            ? (AllPanelsLocked
+                                ? $"Unlock the {VisiblePanelCount} hero(s) the tag filter is showing. Hidden heroes keep their current lock state."
+                                : $"Lock the {VisiblePanelCount} hero(s) the tag filter is showing. Hidden heroes keep their current lock state.")
+                            : (AllPanelsLocked
+                                ? "Unlock every hero panel, so Equip Best and Auto Equip All can move their gear again."
+                                : "Lock every hero panel, so Equip Best and Auto Equip All leave all of them alone."))">
+                    @PadlockIcon(AllPanelsLocked, "settings-btn-lock")
+                    <span>
+                        @(AllPanelsLocked
+                            ? (TagFilterActive ? "Unlock shown" : "Unlock all")
+                            : (TagFilterActive ? "Lock shown" : "Lock all"))
+                    </span>
                 </button>
             }
             <button type="button" class="settings-btn" @onclick="OpenSettings"
@@ -192,12 +214,54 @@
 {
     <div class="main-content">
 
+        @* ============== HERO TAG FILTER ==============
+           Only earns its row once there is something to filter by. Always states how many
+           heroes are hidden: a filter restored from the last session must never look like
+           panels having gone missing. *@
+        @if (_ui.Tags.Length > 0 || TagFilterActive)
+        {
+            <div class="tagfilter-bar">
+                <span class="tagfilter-label">Show</span>
+                @foreach (var t in _ui.Tags)
+                {
+                    var on = _ui.TagFilter.Contains(t);
+                    <button type="button" @key="t" class="tagfilter-chip @(on ? "on" : "")" style="@TagHueVar(t)"
+                            @onclick="() => ToggleTagFilter(t)"
+                            data-tooltip="@($"Show only heroes tagged {t}. Combines with the other selected tags.")">
+                        <span class="tagfilter-dot" aria-hidden="true"></span>
+                        <span>@t</span>
+                        <span class="tagfilter-count">@PanelsWithTag(t)</span>
+                    </button>
+                }
+                <button type="button" class="tagfilter-chip tagfilter-chip--untagged @(_ui.TagFilterUntagged ? "on" : "")"
+                        @onclick="ToggleUntaggedFilter"
+                        data-tooltip="Show the heroes that carry no tag at all">
+                    <span>Untagged</span>
+                    <span class="tagfilter-count">@UntaggedPanelCount</span>
+                </button>
+
+                @if (TagFilterActive)
+                {
+                    <span class="tagfilter-status">
+                        Showing @VisiblePanelCount of @_panelSlots.Count heroes — bulk actions only touch these
+                    </span>
+                    <button type="button" class="tagfilter-clear" @onclick="ClearTagFilter">Show all</button>
+                }
+            </div>
+        }
+
         <div class="character-row" style="@CharacterRowStyle">
             @for (int _si = 0; _si < _panelSlots.Count; _si++)
             {
                 var slot = _panelSlots[_si];
                 var slotIndex = _si;
-                <div class="panel-slot @(slotIndex == _activePanelIndex ? "panel-active" : "")" @key="slot.Id" @onclick="() => SetActivePanel(slotIndex)" @ondblclick="() => ApplyPanelRatingModeToGrid(slotIndex)" data-tooltip="Double-click to rate the item list for this hero's focus">
+                @* Hidden with CSS, never skipped. A panel that leaves the render tree takes its
+                   CharacterPanel with it, and everything about a hero - which one it is, what
+                   it is wearing, the CurrentEquippedPanel back-reference every equipped row
+                   holds - lives inside that component, not in the slot. Filtering one out and
+                   back used to return an empty panel, and SavePanelState would then persist
+                   that emptiness over the real hero. *@
+                <div class="panel-slot @(slotIndex == _activePanelIndex ? "panel-active" : "") @(IsPanelVisible(slot) ? "" : "panel-hidden")" @key="slot.Id" data-panel-id="@slot.Id" @onclick="() => SetActivePanel(slotIndex)" @ondblclick="() => ApplyPanelRatingModeToGrid(slotIndex)" data-tooltip="Double-click to rate the item list for this hero's focus">
                     <CharacterPanel @ref="slot.Panel"
                                     OnEquipFromFile="() => HandleEquipFromFile(slot)"
                                     OnSlotLockChanged="() => HandleSlotLockChanged(slot)"
@@ -209,12 +273,44 @@
                                     CustomModeIcons="@CustomModeIcons()"
                                     CustomTargets="_targets"
                                     DpsMode="@(_ui.DPSMode == "DPS")"
-                                    GetLocationFunc="GetLocation" />
+                                    GetLocationFunc="GetLocation">
+                        @* Handed to the panel rather than drawn under it: tags belong on the
+                           same bottom line as the hovered-item info, but they are the page's
+                           data - the panel knows nothing about them. *@
+                        <FooterLeft>
+                            @if (slot.Tags.Count > 0)
+                            {
+                                <span class="panel-tagbar" @onclick:stopPropagation="true">
+                                    @foreach (var t in OrderedTags(slot))
+                                    {
+                                        <span class="panel-tag" @key="t" style="@TagHueVar(t)">
+                                            <span class="panel-tag-text">@t</span>
+                                            <button type="button" class="panel-tag-x" @onclick="() => ToggleTagOnPanel(slot, t)"
+                                                    data-tooltip="@($"Remove the {t} tag from this hero")">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+                                                    <path d="M6 6 18 18M18 6 6 18" />
+                                                </svg>
+                                            </button>
+                                        </span>
+                                    }
+                                </span>
+                            }
+                        </FooterLeft>
+                    </CharacterPanel>
                     @* Reload / Equip Best / Clear used to be three wide pill buttons taking a
                        column of the panel header. They are the same kind of per-panel action as
                        the remove button, so they live on the same strip, as icons. *@
                     <div class="panel-controls">
                         <div class="panel-controls-group">
+                            @* The handle, not the panel, carries draggable: a draggable ancestor
+                               stops you selecting text in the importance box underneath it. *@
+                            <span class="panel-drag-handle" draggable="true" data-panel-handle
+                                  @onclick:stopPropagation="true"
+                                  data-tooltip="Drag to reorder this hero panel">
+                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M9 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 20a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0z" />
+                                </svg>
+                            </span>
                             <button type="button" class="panel-icon-btn" @onclick:stopPropagation="true"
                                     @onclick="() => HandleEquipFromFile(slot)"
                                     data-tooltip="Reload: wear this hero's in-game equipment">
@@ -236,14 +332,71 @@
                                     <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2c1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.9 7.9 0 0 1 4 12a8 8 0 0 1 8-8zm0 16a7.9 7.9 0 0 1-4.9-1.69L18.31 7.1A7.9 7.9 0 0 1 20 12a8 8 0 0 1-8 8z" />
                                 </svg>
                             </button>
+                            @* Anchored so the popover opens against this button rather than the
+                               page; the wrapper is the positioning context. *@
+                            <div class="panel-tagpick">
+                                <button type="button" class="panel-icon-btn @(slot.Tags.Count > 0 ? "panel-icon-btn--tagged" : "")"
+                                        @onclick:stopPropagation="true"
+                                        @onclick="() => ToggleTagMenu(slot.Id)"
+                                        data-tooltip="@(slot.Tags.Count > 0
+                                            ? $"Tags: {string.Join(", ", OrderedTags(slot))}. Click to change."
+                                            : "Tag this hero, so you can show and act on a subset of your roster")">
+                                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                        <path d="M11.4 2.6a2 2 0 0 0-1.41.58L2.6 10.57a2 2 0 0 0 0 2.83l8 8a2 2 0 0 0 2.83 0l7.39-7.39a2 2 0 0 0 .58-1.41V4.6a2 2 0 0 0-2-2zM17 8.6a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.2z" />
+                                    </svg>
+                                </button>
+
+                                @if (_tagMenuPanelId == slot.Id)
+                                {
+                                    <div class="tagmenu-backdrop" @onclick:stopPropagation="true" @onclick="CloseTagMenu"></div>
+                                    <div class="tagmenu" @onclick:stopPropagation="true">
+                                        <div class="tagmenu-head">Tags for @PanelHeroLabel(slot)</div>
+
+                                        @if (_ui.Tags.Length == 0)
+                                        {
+                                            <div class="tagmenu-empty">No tags yet. Type one below.</div>
+                                        }
+                                        else
+                                        {
+                                            <div class="tagmenu-list">
+                                                @foreach (var t in _ui.Tags)
+                                                {
+                                                    var on = slot.Tags.Contains(t, StringComparer.Ordinal);
+                                                    <button type="button" @key="t" class="tagmenu-item @(on ? "on" : "")"
+                                                            style="@TagHueVar(t)"
+                                                            @onclick="() => ToggleTagOnPanel(slot, t)">
+                                                        <span class="tagmenu-check">@(on ? "\u2713" : "")</span>
+                                                        <span class="tagmenu-dot" aria-hidden="true"></span>
+                                                        <span class="tagmenu-name">@t</span>
+                                                    </button>
+                                                }
+                                            </div>
+                                        }
+
+                                        @* Creates and applies in one step: that is the only reason
+                                           to be typing a tag name in here. *@
+                                        <TagInput WrapperClass="tagmenu-new"
+                                                  ButtonClass="tagmenu-add"
+                                                  Placeholder="New tag…"
+                                                  SubmitLabel="Add"
+                                                  AutoFocus="true"
+                                                  OnSubmit="@((string name) => CreateTagFromMenu(slot, name))" />
+                                    </div>
+                                }
+                            </div>
+                            @* Was a labelled checkbox on the right of the strip. It is a per-panel
+                               action like the three above it, so it reads better as the fourth icon. *@
+                            <button type="button" class="panel-icon-btn @(slot.IsLocked ? "panel-icon-btn--locked" : "")"
+                                    @onclick:stopPropagation="true"
+                                    @onclick="() => TogglePanelLock(slot)"
+                                    data-tooltip="@(slot.IsLocked
+                                        ? "Locked: this hero keeps its gear, and Equip Best on other panels cannot take it. Click to unlock."
+                                        : "Lock: equipped items won't be reassigned by Equip Best on other panels")">
+                                @PadlockIcon(slot.IsLocked, null)
+                            </button>
                         </div>
 
                         <div class="panel-controls-group">
-                        <label class="panel-lock" @onclick:stopPropagation="true" data-tooltip="Lock: equipped items won't be reassigned by Equip Best on other panels">
-                            <input type="checkbox" checked="@slot.IsLocked"
-                                   @onchange="@((e) => { slot.IsLocked = (bool)e.Value!; SavePanelState(); StateHasChanged(); })" />
-                            <span>Lock</span>
-                        </label>
                         <label class="panel-priority" @onclick:stopPropagation="true" data-tooltip="Importance: order used when optimising every hero in sequence. Lower goes first and claims contested gear.">
                             <span>#</span>
                             <input type="number" min="1" max="99" value="@slot.Priority"
@@ -256,10 +409,18 @@
                         </label>
                         @if (_panelSlots.Count > 1)
                         {
-                            <button type="button" class="panel-remove-btn" title="Remove this hero panel" @onclick:stopPropagation="true" @onclick="() => RemoveCharacterPanel(slot.Id)">×</button>
+                            @* An SVG, not a "×" character: Belanosima draws that glyph small and
+                               sitting high in its line box, so it looked faint and off-centre in
+                               a 28px circle every other button fills properly. *@
+                            <button type="button" class="panel-remove-btn" title="Remove this hero panel" @onclick:stopPropagation="true" @onclick="() => AskRemoveCharacterPanel(slot.Id)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                                    <path d="M6 6 18 18M18 6 6 18" />
+                                </svg>
+                            </button>
                         }
                         </div>
                     </div>
+
                 </div>
             }
             <button type="button" class="panel-add-btn" @onclick="AddCharacterPanel">+ Add Hero</button>
@@ -283,6 +444,14 @@
                 <b>Used filters:</b> @_autoEquipFilterNote
                 <span class="aer-pool">(@VisibleEligibleCount() eligible items in pool)</span>
             </div>
+
+            @if (TagFilterActive)
+            {
+                <div class="aer-filter aer-filter--heroes">
+                    <b>Heroes:</b> @VisiblePanelCount of @_panelSlots.Count shown by tag filter.
+                    The rest were left alone and kept their gear.
+                </div>
+            }
 
             <div class="aer-table-wrap">
                 <table class="aer-table">
@@ -564,7 +733,28 @@
     </div>
 }
 
-        <TargetProfiles Targets="_targets" OnChanged="HandleTargetsChanged" OnRevert="HandleTargetsRevert" />
+@* ============== REMOVE HERO PANEL CONFIRMATION ==============
+   The × shares a strip with four buttons that get pressed constantly, and removing a panel
+   throws away its hero, its archetype and its whole gear assignment with no undo. *@
+@if (ConfirmRemoveSlot is { } removingSlot)
+{
+    <div class="aer-backdrop" @onclick="CancelRemoveCharacterPanel">
+        <div class="aer-dialog confirm-dialog" @onclick:stopPropagation="true">
+            <div class="aer-head">
+                <div class="aer-title">Remove @PanelHeroLabel(removingSlot)?</div>
+                <div class="aer-sub">@PanelRemoveSummary(removingSlot)</div>
+            </div>
+            <div class="aer-actions">
+                <div class="aer-spacer"></div>
+                <button type="button" class="aer-btn aer-btn-ghost" @onclick="CancelRemoveCharacterPanel">Cancel</button>
+                <button type="button" class="aer-btn aer-btn-danger" @onclick="ConfirmRemoveCharacterPanel">Remove panel</button>
+            </div>
+        </div>
+    </div>
+}
+
+        <TargetProfiles Targets="_targets" OnChanged="HandleTargetsChanged" OnRevert="HandleTargetsRevert"
+                        HeroesUsingTarget="HeroPanelsUsingTarget" />
 
             <div class="stats-row">
                 <div class="metric-card" data-tooltip="The hero panel currently selected. The item list is scored with this archetype.">
@@ -1375,6 +1565,62 @@
                 </label>
             </section>
 
+            <section class="settings-section">
+                <h4 class="settings-h">Hero tags</h4>
+                <div class="settings-note">
+                    Labels you put on hero panels to work with part of your roster at a time.
+                    Apply them from the tag button on each panel; filter the row with the bar
+                    above it. A tag is only its name, so renaming one here renames it on every
+                    hero that carries it.
+                </div>
+
+                <div class="taglib">
+                    @foreach (var t in _ui.Tags)
+                    {
+                        <div class="taglib-row" @key="t" style="@TagHueVar(t)">
+                            @if (_tagRenameOriginal == t)
+                            {
+                                <TagInput WrapperClass="taglib-renamewrap"
+                                          InputClass="taglib-rename"
+                                          ButtonClass="taglib-btn"
+                                          InitialValue="@t"
+                                          ClearOnSubmit="false"
+                                          AutoFocus="true"
+                                          SubmitLabel="Save"
+                                          OnSubmit="CommitRenameTag"
+                                          OnCancel="CancelRenameTag" />
+                            }
+                            else
+                            {
+                                <span class="taglib-dot" aria-hidden="true"></span>
+                                <span class="taglib-name">@t</span>
+                                <span class="taglib-count">@PanelsWithTag(t) hero(s)</span>
+                                <button type="button" class="taglib-btn" @onclick="() => BeginRenameTag(t)"
+                                        data-tooltip="Rename this tag everywhere it is used">Rename</button>
+                                <button type="button" class="taglib-btn taglib-btn--danger" @onclick="() => AskDeleteTag(t)"
+                                        data-tooltip="@($"Delete this tag and take it off the {PanelsWithTag(t)} hero(s) that carry it")">Delete</button>
+                            }
+                        </div>
+                    }
+
+                    @if (_ui.Tags.Length == 0)
+                    {
+                        <div class="taglib-empty">No tags. Add one below, or from any hero panel.</div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrEmpty(_tagLibraryNote))
+                {
+                    <div class="status ddgo-data-status error">@_tagLibraryNote</div>
+                }
+
+                <TagInput WrapperClass="taglib-new"
+                          ButtonClass="dz2-btn dz2-btn-ghost dz2-btn-slim"
+                          Placeholder="New tag…"
+                          SubmitLabel="Add tag"
+                          OnSubmit="AddLibraryTag" />
+            </section>
+
             @if (_showContent)
             {
                 <section class="settings-section">
@@ -1419,7 +1665,71 @@
                 {
                     <div class="status ddgo-data-status @(_dataBundleError ? "error" : "")">@_dataBundleStatus</div>
                 }
+
+                @* Deliberately here rather than in its own section: the export button directly
+                   above it is the only way back, so the two belong next to each other. *@
+                <div class="settings-danger">
+                    <button type="button" class="dz2-btn dz2-btn-danger" @onclick="AskClearAllData"
+                            data-tooltip="Delete everything DDGO stores in this browser: settings, hero panels, custom targets, search history and its copy of your save file. The .dun on your disk is not touched.">
+                        <span class="dz2-btn-icon" aria-hidden="true">⌫</span>
+                        <span>Clear all data</span>
+                    </button>
+                    <span class="settings-danger-note">Export a bundle first if you might want any of it back.</span>
+                </div>
             </section>
+        </div>
+    </div>
+}
+
+@* ============== DELETE TAG CONFIRMATION ==============
+   Only reached for a tag that is actually in use; an unused one is deleted outright, since
+   there is nothing to lose and nothing to explain. *@
+@if (!string.IsNullOrEmpty(_confirmDeleteTag))
+{
+    <div class="aer-backdrop" @onclick="CancelDeleteTag">
+        <div class="aer-dialog confirm-dialog" @onclick:stopPropagation="true">
+            <div class="aer-head">
+                <div class="aer-title">Delete the "@_confirmDeleteTag" tag?</div>
+                <div class="aer-sub">
+                    It comes off the @PanelsWithTag(_confirmDeleteTag) hero(s) carrying it, and
+                    those assignments are not recoverable. The heroes themselves and their gear
+                    are untouched.
+                </div>
+            </div>
+            <div class="aer-actions">
+                <div class="aer-spacer"></div>
+                <button type="button" class="aer-btn aer-btn-ghost" @onclick="CancelDeleteTag">Cancel</button>
+                <button type="button" class="aer-btn aer-btn-danger" @onclick="() => DeleteTag(_confirmDeleteTag)">Delete tag</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* ============== CLEAR ALL DATA CONFIRMATION ==============
+   Outside the settings block so it owns the screen on its own, and above it: .aer-backdrop
+   sits at z-index 2000, the settings panel well below that. *@
+@if (_confirmClearData)
+{
+    <div class="aer-backdrop" @onclick="CancelClearAllData">
+        <div class="aer-dialog confirm-dialog" @onclick:stopPropagation="true">
+            <div class="aer-head">
+                <div class="aer-title">Clear all DDGO data?</div>
+                <div class="aer-sub">
+                    This deletes everything this browser remembers: display settings, every hero
+                    panel with its archetype and locks, your custom targets, the search history,
+                    and DDGO's cached copy of <b>@(_loadedFileName ?? "DunDefHeroes.dun")</b>.
+                    The page reloads empty afterwards.
+                </div>
+                <div class="aer-sub confirm-reassure">
+                    Your actual save file on disk is not touched, and neither is anything in the
+                    game.
+                </div>
+            </div>
+            <div class="aer-actions">
+                <div class="aer-spacer"></div>
+                <button type="button" class="aer-btn aer-btn-ghost" @onclick="CancelClearAllData">Cancel</button>
+                <button type="button" class="aer-btn aer-btn-danger" @onclick="ClearAllData">Clear everything</button>
+            </div>
         </div>
     </div>
 }
@@ -1527,6 +1837,11 @@
         // the highest-importance hero claims contested gear before the rest.
         public int Priority { get; set; }
 
+        // Tag names from _ui.Tags. Lives on the slot rather than the CharacterPanel component
+        // because it is row metadata, not part of the hero: it survives a hero swap and needs
+        // no @ref to be readable while the panel is still settling.
+        public List<string> Tags { get; set; } = new();
+
         // Restored from saved UI state; consumed by the first Reload once the panel's
         // @ref exists, then cleared so later file loads keep the live selection.
         public string? PendingHero { get; set; }
@@ -1583,7 +1898,8 @@
                 Priority = p.Priority,
                 PendingHero = p.Hero,
                 PendingRatingMode = p.RatingMode,
-                LockedSlots = p.LockedSlots.IsDefaultOrEmpty ? new List<string>() : p.LockedSlots.ToList()
+                LockedSlots = p.LockedSlots.IsDefaultOrEmpty ? new List<string>() : p.LockedSlots.ToList(),
+                Tags = p.Tags.IsDefaultOrEmpty ? new List<string>() : p.Tags.ToList()
             });
         }
 
@@ -1592,7 +1908,11 @@
 
         NormalisePriorities();
         _panelsAwaitingRestore = _panelSlots.Count;
-        _activePanelIndex = 0;
+
+        // A restored tag filter can be hiding the leftmost panel, and the active panel is what
+        // the item grid scores against and equips onto - it has to be one the user can see.
+        int firstVisible = _panelSlots.FindIndex(IsPanelVisible);
+        _activePanelIndex = firstVisible < 0 ? 0 : firstVisible;
     }
 
     // Snapshot the open panels into _ui and persist. Assigns _ui directly rather than going
@@ -1613,11 +1933,68 @@
                 Priority = s.Priority,
                 LockedSlots = (s.Panel is not null
                     ? s.Panel.GetLockedSlots().ToImmutableArray()
-                    : s.LockedSlots.ToImmutableArray())
+                    : s.LockedSlots.ToImmutableArray()),
+                Tags = s.Tags.ToImmutableArray()
             }).ToImmutableArray()
         };
 
         QueueSaveUiState();
+    }
+
+    // Id, not index: the row can be reordered while the dialog is open. -1 means no pending
+    // removal; the dialog renders off ConfirmRemoveSlot so a panel that disappears from under
+    // it simply closes the prompt instead of removing the wrong hero.
+    private int _confirmRemovePanelId = -1;
+
+    private CharacterPanelSlot? ConfirmRemoveSlot => _confirmRemovePanelId < 0
+        ? null
+        : _panelSlots.FirstOrDefault(s => s.Id == _confirmRemovePanelId);
+
+    private void AskRemoveCharacterPanel(int id)
+    {
+        // The button is not rendered at one panel, but guard anyway rather than open a
+        // prompt whose action would no-op.
+        if (_panelSlots.Count <= 1) return;
+
+        _confirmRemovePanelId = id;
+        StateHasChanged();
+    }
+
+    private void CancelRemoveCharacterPanel()
+    {
+        _confirmRemovePanelId = -1;
+        StateHasChanged();
+    }
+
+    private void ConfirmRemoveCharacterPanel()
+    {
+        int id = _confirmRemovePanelId;
+        _confirmRemovePanelId = -1;
+        RemoveCharacterPanel(id);
+    }
+
+    // Whatever identifies the panel best: the loaded hero, else the archetype it was set to,
+    // else its position in the row.
+    private string PanelHeroLabel(CharacterPanelSlot slot)
+    {
+        string hero = LabelHead(slot.Panel?.SelectedHero ?? slot.PendingHero, "");
+        if (!string.IsNullOrWhiteSpace(hero)) return hero;
+
+        string mode = LabelHead(slot.Panel?.GetRatingMode() ?? slot.PendingRatingMode, "");
+        if (!string.IsNullOrWhiteSpace(mode)) return $"this {mode} panel";
+
+        int at = _panelSlots.FindIndex(s => s.Id == slot.Id);
+        return at >= 0 ? $"hero panel {at + 1}" : "this hero panel";
+    }
+
+    // Spells out the only thing that actually changes, because "remove" next to a loaded
+    // save file reads like it might touch the save.
+    private string PanelRemoveSummary(CharacterPanelSlot slot)
+    {
+        int worn = slot.Panel?.EquippedItems.Count ?? 0;
+        return worn == 0
+            ? "The panel closes. Nothing is equipped on it, and your save file is not touched."
+            : $"The panel closes and its {worn} equipped {(worn == 1 ? "item returns" : "items return")} to the pool. Your save file is not touched.";
     }
 
     private void RemoveCharacterPanel(int id)
@@ -1676,6 +2053,13 @@
     private Ratings.CustomTarget? ResolveCustomTarget(string? mode) =>
         Ratings.ResolveMode(mode, _targets).custom;
 
+    // Passed to TargetProfiles so its delete confirmation can say how many heroes are riding
+    // on the target. Counts panels that have settled as well as ones still restoring.
+    private int HeroPanelsUsingTarget(string targetName) =>
+        _panelSlots.Count(s =>
+            string.Equals(ResolveCustomTarget(s.Panel?.GetRatingMode() ?? s.PendingRatingMode)?.Name,
+                          targetName, StringComparison.Ordinal));
+
     private void RebuildTargetsFromUi()
     {
         _targets = _ui.Profiles.Select(p =>
@@ -1732,6 +2116,13 @@
     {
         SaveTargetsToUi();
 
+        // The hero panels read their rating-mode list from these caches, not from _targets, and
+        // nothing else rebuilt them on this path: RebuildTargetsFromUi does it, but that only
+        // runs at startup and on Revert. So a target created or renamed here stayed invisible
+        // in every panel's dropdown until the page was reloaded - which is exactly what a
+        // reload does, run RebuildTargetsFromUi.
+        RebuildCustomModeCaches();
+
         // If the mode currently driving the grid was a custom target that has just been renamed
         // or deleted, its label no longer resolves - fall back to the first preset rather than
         // leaving the grid scored against nothing.
@@ -1741,6 +2132,25 @@
             _ui = _ui with { RatingMode = $"{fallback.Name} ({fallback.Name}) [ ]" };
             _activeCustomTarget = null;
         }
+
+        // Same problem one level down: a hero panel holds its mode as a raw label too, and a
+        // panel left pointing at a deleted target scores that hero against nothing at all -
+        // every item rates 0 and Equip Best has nothing to pick on.
+        var preset = Ratings.RatingModes[0];
+        string presetLabel = $"{preset.Name} ({preset.Name}) [ ]";
+        bool anyPanelReset = false;
+
+        foreach (var slot in _panelSlots)
+        {
+            string? mode = slot.Panel?.GetRatingMode();
+            if (string.IsNullOrEmpty(mode) || !mode.StartsWith(CustomModePrefix)) continue;
+            if (ResolveCustomTarget(mode) is not null) continue;
+
+            slot.Panel!.SetRatingModeLabel(presetLabel);
+            anyPanelReset = true;
+        }
+
+        if (anyPanelReset) SavePanelState();
 
         // Force SetDisplayedMode past its no-op guard: the mode string can be unchanged while
         // the target it points at has been edited.
@@ -1773,6 +2183,341 @@
         slot.Panel?.SetShowUpgraded(showUpgraded);
         SavePanelState();
         StateHasChanged();
+    }
+
+    // One padlock, open or shut, shared by the per-panel toggle and the row-wide Lock all
+    // button so the two states always read the same way.
+    private RenderFragment PadlockIcon(bool locked, string? extraClass) =>
+    @<svg class="@extraClass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="10.5" width="16" height="11" rx="2" fill="currentColor" stroke="none" />
+        @if (locked)
+        {
+            <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+        }
+        else
+        {
+            <path d="M8 10.5V7a4 4 0 0 1 7.8-1.2" />
+        }
+    </svg>;
+
+    // ============================================================================
+    // HERO TAGS
+    // ----------------------------------------------------------------------------
+    // A tag is a bare name. The library lives in _ui.Tags, each panel carries its own
+    // subset by name, and everything else - colour, filtering, which heroes a bulk action
+    // touches - is derived from those two lists.
+    // ============================================================================
+
+    // Which panel's tag picker is open, or -1. Only one at a time: it is a popover, and two
+    // of them open across a row of panels is just noise.
+    private int _tagMenuPanelId = -1;
+
+    // Colour is derived from the name rather than stored, so a tag looks the same in the
+    // filter bar and on every panel with no palette to manage and nothing to migrate. FNV-1a,
+    // the same hash family as ItemHash, so a given name always lands on the same hue.
+    private static int TagHue(string tag)
+    {
+        uint h = 2166136261;
+        foreach (char c in tag.ToLowerInvariant())
+        {
+            h ^= c;
+            h *= 16777619;
+        }
+        return (int)(h % 360);
+    }
+
+    // Integer only: a float here would pick up the decimal comma on a French machine and
+    // silently produce invalid CSS.
+    private static string TagHueVar(string tag) =>
+        "--tag-h:" + TagHue(tag).ToString(CultureInfo.InvariantCulture);
+
+    private bool TagFilterActive => _ui.TagFilterUntagged || _ui.TagFilter.Length > 0;
+
+    private bool IsPanelVisible(CharacterPanelSlot slot)
+    {
+        if (!TagFilterActive) return true;
+        if (_ui.TagFilterUntagged && slot.Tags.Count == 0) return true;
+        return slot.Tags.Any(t => _ui.TagFilter.Contains(t));
+    }
+
+    // The heroes every bulk action works on. "Shown" is the whole contract: if a hero is not
+    // on screen, nothing reaches it.
+    private List<CharacterPanelSlot> VisiblePanels => _panelSlots.Where(IsPanelVisible).ToList();
+
+    private int VisiblePanelCount => _panelSlots.Count(IsPanelVisible);
+
+    // Library order, not the order they were applied, so a panel's chips and the filter bar
+    // always read left to right the same way.
+    private IEnumerable<string> OrderedTags(CharacterPanelSlot slot) =>
+        _ui.Tags.Where(t => slot.Tags.Contains(t, StringComparer.Ordinal));
+
+    private int PanelsWithTag(string tag) =>
+        _panelSlots.Count(s => s.Tags.Contains(tag, StringComparer.Ordinal));
+
+    private int UntaggedPanelCount => _panelSlots.Count(s => s.Tags.Count == 0);
+
+    private void ToggleTagMenu(int panelId) =>
+        _tagMenuPanelId = _tagMenuPanelId == panelId ? -1 : panelId;
+
+    private void CloseTagMenu() => _tagMenuPanelId = -1;
+
+    private void ToggleTagOnPanel(CharacterPanelSlot slot, string tag)
+    {
+        if (!slot.Tags.Remove(tag))
+            slot.Tags.Add(tag);
+
+        SavePanelState();
+
+        // Removing the last matching tag can push this panel out of the current filter, which
+        // would leave the active selection pointing at a hero that is no longer on screen.
+        EnsureActivePanelVisible();
+        StateHasChanged();
+    }
+
+    // Creates the tag if it is new, then applies it to the panel whose picker is open. One
+    // step on purpose: "type a name, press Enter, it is on this hero" is the only reason to
+    // be in that popover.
+    private void CreateTagFromMenu(CharacterPanelSlot slot, string typed)
+    {
+        string name = (typed ?? "").Trim();
+        if (name.Length == 0) return;
+
+        // Case-insensitive match against the library, so "dps" applies the existing "Dps"
+        // instead of creating a near-duplicate nobody can tell apart in the filter bar.
+        string? existing = _ui.Tags.FirstOrDefault(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase));
+        if (existing is null)
+        {
+            SetUi(u => u with { Tags = u.Tags.Add(name) });
+            existing = name;
+        }
+
+        if (!slot.Tags.Contains(existing, StringComparer.Ordinal))
+        {
+            slot.Tags.Add(existing);
+            SavePanelState();
+        }
+
+        StateHasChanged();
+    }
+
+    // ===== Filter bar =====
+
+    private void ToggleTagFilter(string tag)
+    {
+        SetUi(u => u.TagFilter.Contains(tag)
+            ? u with { TagFilter = u.TagFilter.Remove(tag) }
+            : u with { TagFilter = u.TagFilter.Add(tag) });
+
+        EnsureActivePanelVisible();
+        StateHasChanged();
+    }
+
+    private void ToggleUntaggedFilter()
+    {
+        SetUi(u => u with { TagFilterUntagged = !u.TagFilterUntagged });
+        EnsureActivePanelVisible();
+        StateHasChanged();
+    }
+
+    private void ClearTagFilter()
+    {
+        SetUi(u => u with { TagFilter = ImmutableArray<string>.Empty, TagFilterUntagged = false });
+        StateHasChanged();
+    }
+
+    // The item grid scores against the active panel and clicking a row equips onto it, so an
+    // active panel the filter has hidden would send gear to a hero that is not on screen.
+    private void EnsureActivePanelVisible()
+    {
+        if (_activePanelIndex >= 0 && _activePanelIndex < _panelSlots.Count
+            && IsPanelVisible(_panelSlots[_activePanelIndex]))
+            return;
+
+        int first = _panelSlots.FindIndex(IsPanelVisible);
+        if (first >= 0) SetActivePanel(first);
+    }
+
+    // ===== Library management (Settings) =====
+
+    // Which tag the Settings list is currently renaming, or "". The in-progress text lives
+    // inside the TagInput, not here - see that component for why.
+    private string _tagRenameOriginal = "";
+    private string _confirmDeleteTag = "";
+
+    private void AddLibraryTag(string typed)
+    {
+        string name = (typed ?? "").Trim();
+        if (name.Length == 0) return;
+        if (_ui.Tags.Any(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            _tagLibraryNote = $"There is already a tag called \"{name}\".";
+            StateHasChanged();
+            return;
+        }
+
+        _tagLibraryNote = "";
+        SetUi(u => u with { Tags = u.Tags.Add(name) });
+        StateHasChanged();
+    }
+
+    private void BeginRenameTag(string tag)
+    {
+        _tagLibraryNote = "";
+        _tagRenameOriginal = tag;
+    }
+
+    private void CancelRenameTag() => _tagRenameOriginal = "";
+
+    // A tag is only its name, so a rename has to land everywhere that name is stored: the
+    // library, every panel, and the active filter.
+    private void CommitRenameTag(string typed)
+    {
+        string from = _tagRenameOriginal;
+        string to = (typed ?? "").Trim();
+        CancelRenameTag();
+
+        if (from.Length == 0 || to.Length == 0 || from == to)
+        {
+            StateHasChanged();
+            return;
+        }
+
+        // Renaming onto an existing tag would silently merge two of them, and there is no
+        // undo for the assignments that would be folded together. Refuse instead.
+        if (_ui.Tags.Any(t => !string.Equals(t, from, StringComparison.Ordinal)
+                              && string.Equals(t, to, StringComparison.OrdinalIgnoreCase)))
+        {
+            _tagLibraryNote = $"There is already a tag called \"{to}\".";
+            StateHasChanged();
+            return;
+        }
+
+        _tagLibraryNote = "";
+
+        SetUi(u => u with
+        {
+            Tags = u.Tags.Select(t => t == from ? to : t).ToImmutableArray(),
+            TagFilter = u.TagFilter.Select(t => t == from ? to : t).ToImmutableArray()
+        });
+
+        foreach (var slot in _panelSlots)
+        {
+            int at = slot.Tags.IndexOf(from);
+            if (at >= 0) slot.Tags[at] = to;
+        }
+
+        SavePanelState();
+        StateHasChanged();
+    }
+
+    private string _tagLibraryNote = "";
+
+    private void AskDeleteTag(string tag)
+    {
+        // Deleting an unused tag loses nothing, so it does not earn a dialog. One that is
+        // applied to panels does: those assignments do not come back.
+        if (PanelsWithTag(tag) == 0)
+        {
+            DeleteTag(tag);
+            return;
+        }
+
+        _confirmDeleteTag = tag;
+        StateHasChanged();
+    }
+
+    private void CancelDeleteTag()
+    {
+        _confirmDeleteTag = "";
+        StateHasChanged();
+    }
+
+    private void DeleteTag(string tag)
+    {
+        _confirmDeleteTag = "";
+        _tagLibraryNote = "";
+        CancelRenameTag();
+
+        SetUi(u => u with
+        {
+            Tags = u.Tags.Remove(tag),
+            TagFilter = u.TagFilter.Remove(tag)
+        });
+
+        foreach (var slot in _panelSlots)
+            slot.Tags.Remove(tag);
+
+        SavePanelState();
+        EnsureActivePanelVisible();
+        StateHasChanged();
+    }
+
+    private void TogglePanelLock(CharacterPanelSlot slot)
+    {
+        slot.IsLocked = !slot.IsLocked;
+        SavePanelState();
+        StateHasChanged();
+    }
+
+    // Drives the label on the row-wide button: it only offers to unlock once there is
+    // nothing left to lock. Scoped to the shown heroes, like the button itself - a hero the
+    // tag filter is hiding must not decide what the label says.
+    private bool AllPanelsLocked
+    {
+        get
+        {
+            var shown = VisiblePanels;
+            return shown.Count > 0 && shown.All(s => s.IsLocked);
+        }
+    }
+
+    private void ToggleLockAllPanels()
+    {
+        bool locked = !AllPanelsLocked;
+        foreach (var s in VisiblePanels)
+            s.IsLocked = locked;
+
+        SavePanelState();
+        StateHasChanged();
+    }
+
+    // Called by panelDrag.js once a panel has been dropped on another. Ids rather than
+    // indices: the drag lives in the DOM, which can be a render behind this list.
+    //
+    // Importance travels with the panel it belongs to - reordering the row is a layout
+    // change, not a re-prioritisation - and the active panel is re-found by id so the
+    // selection does not jump to whoever ended up in its old column.
+    [JSInvokable]
+    public Task ReorderPanel(int fromId, int toId, bool before)
+    {
+        int from = _panelSlots.FindIndex(s => s.Id == fromId);
+        if (from < 0 || fromId == toId)
+            return Task.CompletedTask;
+
+        int activeId = _activePanelIndex >= 0 && _activePanelIndex < _panelSlots.Count
+            ? _panelSlots[_activePanelIndex].Id
+            : -1;
+
+        var moved = _panelSlots[from];
+        _panelSlots.RemoveAt(from);
+
+        int target = _panelSlots.FindIndex(s => s.Id == toId);
+        if (target < 0)
+        {
+            // The drop target vanished between dragstart and drop. Put it back untouched.
+            _panelSlots.Insert(from, moved);
+            return Task.CompletedTask;
+        }
+
+        _panelSlots.Insert(before ? target : target + 1, moved);
+
+        int active = _panelSlots.FindIndex(s => s.Id == activeId);
+        _activePanelIndex = active < 0 ? 0 : active;
+
+        SavePanelState();
+        StateHasChanged();
+        return Task.CompletedTask;
     }
 
     // "Panels per row" is a pure width division: the row hands every slot a 1/N share and
@@ -3108,6 +3853,12 @@
             // SavePanelState is never called while they are borrowed.
             var originalLocks = _panelSlots.ToDictionary(s => s.Id, s => s.IsLocked);
 
+            // A hero hidden by the tag filter takes no part in this run, and borrowing its lock
+            // is what keeps its gear claimed: without this a shown hero would quietly strip a
+            // hero the user cannot even see. Put back with the rest in the finally.
+            foreach (var hidden in _panelSlots.Where(x => !IsPanelVisible(x)))
+                hidden.IsLocked = true;
+
             // A pinned item is expressed as a temporary slot lock: Equip Best already leaves a
             // locked slot exactly as it is, and other heroes already treat its contents as
             // untouchable. Snapshotted and put back in the finally, so nothing survives the run.
@@ -3135,7 +3886,10 @@
             BeginBulkEquip();
             try
             {
-                foreach (var slot in _panelSlots.Where(s => s.Panel is not null)
+                // Hidden heroes are dropped here rather than reported as skipped: this is a
+                // report about the heroes you filtered to, and seventeen "skipped" rows would
+                // bury the three you asked about.
+                foreach (var slot in _panelSlots.Where(s => s.Panel is not null && IsPanelVisible(s))
                                                 .OrderBy(s => s.Priority)
                                                 .ThenBy(s => s.Id)
                                                 .ToList())
@@ -3702,7 +4456,13 @@
 
     public sealed record UiState
     {
-        public const int CurrentUIOptionsVersion = 3;
+        public const int CurrentUIOptionsVersion = 4;
+
+        // Seeded once, on the migration into v4 and on a brand new state. After that the
+        // library is entirely user-owned, emptying it included - which is why the migration
+        // only fills it in when the property was absent from the JSON, never when it is
+        // present and empty.
+        public static readonly ImmutableArray<string> DefaultTags = ["Builder", "Dps"];
 
         public int Version { get; init; } = CurrentUIOptionsVersion;
         public bool Censor { get; init; } = true;
@@ -3734,6 +4494,22 @@
 
         // User-defined scoring targets, selectable per hero alongside the built-in presets.
         public ImmutableArray<CustomProfileState> Profiles { get; init; } = ImmutableArray<CustomProfileState>.Empty;
+
+        // ===== Hero tags =====
+        // The library of tag names, in the order they were created. Panels store their own
+        // subset of these by name; a tag is nothing but its name, so renaming one is a
+        // rewrite across every panel that carries it.
+        public ImmutableArray<string> Tags { get; init; } = DefaultTags;
+
+        // Which tags the hero row is filtered to. Persisted because the whole point of tags
+        // is working with a handful of heroes out of twenty over more than one sitting; the
+        // filter bar states what is hidden so a restored filter cannot be mistaken for
+        // panels having gone missing.
+        public ImmutableArray<string> TagFilter { get; init; } = ImmutableArray<string>.Empty;
+
+        // Separate from TagFilter rather than a reserved name inside it: "has no tags" is
+        // not a tag, and a magic entry in that array would be one rename away from a clash.
+        public bool TagFilterUntagged { get; init; } = false;
     }
 
     public sealed record CustomProfileState
@@ -3761,6 +4537,8 @@
         public int Priority { get; init; }
         // Slot names (same keys as EquippedItems) the user pinned against Equip Best.
         public ImmutableArray<string> LockedSlots { get; init; } = ImmutableArray<string>.Empty;
+        // Tag names from UiState.Tags. Empty on a new panel by design: tagging is opt-in.
+        public ImmutableArray<string> Tags { get; init; } = ImmutableArray<string>.Empty;
     }
 
     private static bool DifferentSelection(List<string>? a, List<string>? b)
@@ -3860,11 +4638,19 @@
         // true whose value was never persisted, so every saved state carries the record
         // default of false while the app was actually running compact - force it back on
         // rather than silently changing the layout under people.
+        //
+        // v4: hero tags. Every state written before this has no Tags property at all, which
+        // deserialises to a default (not empty) ImmutableArray - the one signal that tells a
+        // never-tagged user apart from one who deleted every tag on purpose.
+        static UiState SeedTags(UiState s) =>
+            s.Tags.IsDefault ? s with { Tags = UiState.DefaultTags } : s;
+
         var migrated = state.Version switch
         {
-            1 => state with { Theme = "light", CompactDisplay = true },
-            2 => state with { CompactDisplay = true },
-            3 => state,
+            1 => SeedTags(state with { Theme = "light", CompactDisplay = true }),
+            2 => SeedTags(state with { CompactDisplay = true }),
+            3 => SeedTags(state),
+            4 => state,
             _ => new UiState()   // unknown future version (conservative)
         };
 
@@ -3902,6 +4688,14 @@
             SelectedSets  = Clean(s.SelectedSets),
             SelectedTypes = Clean(s.SelectedTypes),
             SelectedOther = Clean(s.SelectedOther),
+
+            // Clean() also turns a default array into an empty one, which is what should
+            // happen here: the seed already ran in the migration above, so a default at this
+            // point means a v4 state that genuinely has no tags.
+            Tags          = Clean(s.Tags),
+            // A filter naming a tag that no longer exists would hide panels with no chip in
+            // the bar to explain why.
+            TagFilter     = Clean(s.TagFilter).Where(t => Clean(s.Tags).Contains(t, StringComparer.Ordinal)).ToImmutableArray(),
         };
     }
 
@@ -5159,6 +5953,8 @@
 
     void QueueSaveUiState()
     {        
+        if (_storageWiped) return;
+
         _saveCts?.Cancel();
         _saveCts?.Dispose();
         _saveCts = new CancellationTokenSource();
@@ -5171,6 +5967,8 @@
         try
         {
             await Task.Delay(500, token);
+
+            if (_storageWiped) return;
 
             // _ui is already the source of truth now — no SyncFieldsToUi().
             var uiToSave = _ui with { Version = UiState.CurrentUIOptionsVersion };
@@ -5246,6 +6044,54 @@
         catch (Exception ex)
         {
             _dataBundleStatus = "Import failed: " + ex.Message;
+            _dataBundleError = true;
+            StateHasChanged();
+        }
+    }
+
+    // ===== Clear all data =====
+
+    private bool _confirmClearData;
+
+    // Latched once storage has been wiped, so a debounced save that was already past its
+    // delay cannot write the pre-wipe settings back in the moment before the page reloads.
+    private bool _storageWiped;
+
+    private void AskClearAllData()
+    {
+        _confirmClearData = true;
+        StateHasChanged();
+    }
+
+    private void CancelClearAllData()
+    {
+        _confirmClearData = false;
+        StateHasChanged();
+    }
+
+    private async Task ClearAllData()
+    {
+        _confirmClearData = false;
+
+        try
+        {
+            _saveCts?.Cancel();
+            _storageWiped = true;
+
+            var result = await JS.InvokeAsync<DataBundleResult>("ddgoData.clearAll");
+            _dataBundleStatus = result.Message;
+            _dataBundleError = !result.Ok;
+            StateHasChanged();
+
+            // Same reasoning as the bundle import: a reload is what actually applies this,
+            // since every in-memory list was built from the storage we just emptied.
+            if (result.Reload)
+                await JS.InvokeVoidAsync("ddgoData.reload");
+        }
+        catch (Exception ex)
+        {
+            _storageWiped = false;
+            _dataBundleStatus = "Clear failed: " + ex.Message;
             _dataBundleError = true;
             StateHasChanged();
         }
@@ -5437,6 +6283,7 @@
             await JS.InvokeVoidAsync("atlasIcons.init", "png/HeroEquipment_Atlas.png"); // set your atlas path
             await JS.InvokeVoidAsync("atlasIcons.startAutoRender");
             await JS.InvokeVoidAsync("setupDebugKeyHandler", _dotNetRef);
+            await JS.InvokeVoidAsync("panelDrag.init", _dotNetRef);
 
             _atlasReady = true;
             StateHasChanged();

@@ -43,6 +43,19 @@
                     Seeding from a preset is the quickest start — it converts that preset's
                     priority order into weights you can then tune.
                 </div>
+
+                @* Deleting the last target leaves nothing selected, and the usual Apply button
+                   lives inside the editor below - so the deletion had no way to be applied. *@
+                @if (_dirty)
+                {
+                    <div class="tp-actions">
+                        <button type="button" class="tp-btn tp-btn-primary" @onclick="Apply">
+                            Apply &amp; rescore
+                        </button>
+                        <button type="button" class="tp-btn" @onclick="Revert">Revert</button>
+                        <span class="tp-note">You have unsaved changes to your targets.</span>
+                    </div>
+                }
             }
             else
             {
@@ -93,7 +106,7 @@
                         </div>
 
                         <span class="tp-spacer"></span>
-                        <button type="button" class="tp-btn tp-btn-danger" @onclick="DeleteSelected">Delete</button>
+                        <button type="button" class="tp-btn tp-btn-danger" @onclick="AskDeleteSelected">Delete</button>
                     </div>
 
                     @if (_pickingIcon)
@@ -169,6 +182,36 @@
             }
         </div>
     }
+
+    @* Deleting is the one action in this panel that cannot be undone by re-editing, so it
+       asks first - and says plainly that it is still only a pending change, because nothing
+       else in this panel takes effect without Apply either. *@
+    @if (_confirmDelete is not null)
+    {
+        <div class="tp-confirm-backdrop" @onclick="CancelDelete">
+            <div class="tp-confirm" @onclick:stopPropagation="true">
+                <div class="tp-confirm-title">Delete the &quot;@_confirmDelete.Name&quot; target?</div>
+                <div class="tp-confirm-body">
+                    <p>Its weights, minimums and icon go with it, and are not recoverable.</p>
+                    @if (HeroesUsingTarget?.Invoke(_confirmDelete.Name) is int used and > 0)
+                    {
+                        <p>
+                            @used hero panel@(used == 1 ? "" : "s") currently scoring against it will
+                            fall back to <b>@Ratings.RatingModes[0].Name</b>.
+                        </p>
+                    }
+                    <p class="tp-confirm-note">
+                        Like every change here, this is not applied until you press
+                        <b>Apply &amp; rescore</b>. Until then <b>Revert</b> brings it back.
+                    </p>
+                </div>
+                <div class="tp-confirm-actions">
+                    <button type="button" class="tp-btn" @onclick="CancelDelete">Cancel</button>
+                    <button type="button" class="tp-btn tp-btn-danger" @onclick="ConfirmDelete">Delete target</button>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -180,6 +223,11 @@
 
     // Raised on Revert so the page can rebuild Targets from the last saved state.
     [Parameter] public EventCallback OnRevert { get; set; }
+
+    // Supplied by the page: how many hero panels score against a given target name. This
+    // component has no idea what a hero panel is, and the delete confirmation is much more
+    // useful when it can say how much is riding on the target.
+    [Parameter] public Func<string, int>? HeroesUsingTarget { get; set; }
 
     private bool _expanded = false;
     private bool _dirty = false;
@@ -306,11 +354,25 @@
         _dirty = true;
     }
 
-    private void DeleteSelected()
+    // The target the confirmation dialog is asking about, or null.
+    private Ratings.CustomTarget? _confirmDelete;
+
+    private void AskDeleteSelected() => _confirmDelete = _selected;
+
+    private void CancelDelete() => _confirmDelete = null;
+
+    private void ConfirmDelete()
     {
-        if (_selected is null) return;
-        Targets.Remove(_selected);
-        _selected = Targets.FirstOrDefault();
+        var doomed = _confirmDelete;
+        _confirmDelete = null;
+        if (doomed is null) return;
+
+        Targets.Remove(doomed);
+        if (ReferenceEquals(_selected, doomed))
+            _selected = Targets.FirstOrDefault();
+
+        // Still a pending edit, like everything else in this panel. Revert rebuilds Targets
+        // from the last saved state, which is what brings a deleted one back.
         _dirty = true;
     }
 

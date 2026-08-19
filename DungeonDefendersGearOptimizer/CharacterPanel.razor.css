@@ -183,17 +183,24 @@
 }
 
 /* The shared .stat-val is absolutely positioned for the artwork panel. Here it
-   is just the second line of its cell. */
+   is just the second line of its cell.
+
+   Fixed line box, not min-height: hovering a gear slot swaps every value for that
+   item's own contribution, and a stat the item does not carry renders empty. An
+   empty block collapsed to the 17px minimum while a filled one drew a ~18px line,
+   so the whole stat box - and everything under it - twitched as the pointer
+   crossed the gear grid. */
 .stat-val {
     position: static;
     transform: none;
     padding: 0;
     font-size: 17px;
+    line-height: 18px;
     font-weight: 600;
     color: var(--text-primary);
     text-shadow: none;
     justify-content: flex-start;
-    min-height: 17px;
+    height: 18px;
 }
 
 .stat-val.resist {
@@ -385,13 +392,21 @@
    jump as the pointer crosses the gear grid. */
 .cpc-footer {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
-    min-height: 15px;
+    height: 20px;
+    line-height: 20px;
     font-size: 11px;
     color: var(--text-tertiary);
     white-space: nowrap;
     overflow: hidden;
+}
+
+/* The hovered item's name now shares this row with the panel's tag chips, so it has to be
+   the part that gives way rather than pushing the location off the end. (The chips carry
+   Index.razor's scope attribute, not this file's, so they cannot be styled from here.) */
+.cpc-foot-name {
+    min-width: 0;
 }
 
 .cpc-foot-name {

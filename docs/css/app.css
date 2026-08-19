@@ -112,9 +112,23 @@
     --stat-ab1-tint: #e79adf30;
     --stat-ab2-tint: #8f8de630;
     --stat-rating-tint: #b4b4b430;
+
+    /* Hero tags. Each tag chip sets --tag-h from a hash of its name (TagHue in Index.razor);
+       saturation and lightness are fixed here per theme, so a yellow tag and a blue tag sit
+       at the same visual weight instead of one of them glowing. Defined here rather than in
+       Index.razor.css because Blazor rewrites scoped selectors to `sel[b-xxxxxxxx]`, and
+       `:root[b-xxxxxxxx]` matches nothing. */
+    --tag-s: 62%;
+    --tag-l: 38%;
+    --tag-fill-a: 0.14;
 }
 
 [data-theme="dark"] {
+    /* Same hues, lifted off a dark ground rather than pressed into a light one. */
+    --tag-s: 58%;
+    --tag-l: 68%;
+    --tag-fill-a: 0.18;
+
     --bg-body: #12121b;
     --bg-surface: #181826;
     --bg-surface-raised: #1e1e2c;
@@ -522,6 +536,16 @@ html[data-theme="dark"] .searchbar_input:focus {
 html[data-theme="dark"] .panel-icon-btn--best,
 html[data-theme="dark"] .autoequip-star {
     color: #e0b050;
+}
+
+html[data-theme="dark"] .panel-icon-btn--locked,
+html[data-theme="dark"] .panel-icon-btn--locked:hover {
+    color: #e0b050;
+}
+
+/* "Untagged" pins its own greyscale, which has to follow the theme like every other tag. */
+html[data-theme="dark"] .tagfilter-chip--untagged {
+    --tag-l: 62%;
 }
 
 html[data-theme="dark"] .character-panel {

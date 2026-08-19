@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "DDUP",
   "resources": {
-    "hash": "sha256-6+gGpUX0g77caO/4ILkmEaTgdrgS2x7jkWkDWRKk8V0=",
+    "hash": "sha256-lmdJGvVYIknZj32oXPlHGmmsdPPgqzcn6Vw5B11SQ30=",
     "jsModuleNative": {
       "dotnet.native.js": "sha256-sn/g61GjVPhViOYQDkq1OMlk0eyS9r2Hi0qgU2o0HIU="
     },
@@ -13,7 +13,7 @@
     },
     "coreAssembly": {},
     "assembly": {
-      "Microsoft.AspNetCore.Components.wasm": "sha256-AzoYMhuNUuUW4Dnzkl4eKm3mJwyemPqQrULVecZN5Nc=",
+      "Microsoft.AspNetCore.Components.wasm": "sha256-NK5KwQkgmwEmdnYn1b7xcWVuxKjXPDLtfVD40BwjGmU=",
       "Microsoft.AspNetCore.Components.Web.wasm": "sha256-5TEzd0mNPd1AHXncGbb2WngFkvCqrGoqTDfxjW7rjGc=",
       "Microsoft.AspNetCore.Components.WebAssembly.wasm": "sha256-9BvHREQWEIdW8gRIV5ZXtGyaHdxZw8eOrWJ1OqWrLT8=",
       "Microsoft.Extensions.Configuration.wasm": "sha256-od574rRtVVRJj+24jbl8j3GdQFpxlJOpSx+pEMw1Q18=",
@@ -28,7 +28,7 @@
       "Microsoft.JSInterop.wasm": "sha256-7Iqfx5pHgTJmWHbe4ZXxoyFLpkScaJz9k7gSHicO/Xs=",
       "Microsoft.JSInterop.WebAssembly.wasm": "sha256-ohwfdd8sZzTEHObZdmOGR9D4n2K6kspCJmHpSHevlCQ=",
       "System.Collections.Concurrent.wasm": "sha256-1zbKIBoAowljERbqkCOQxEgkqZagyzoaCNisSD1i1jM=",
-      "System.Collections.Immutable.wasm": "sha256-YsEx1QVLcl5oBGmCSBPF8DTkr6o0Fsb2fdOyjjrqnLA=",
+      "System.Collections.Immutable.wasm": "sha256-46VlGKSOaumjE48Vk8OuiBdN2PaTM5DiUHW3cTJ5+Vc=",
       "System.Collections.wasm": "sha256-5RM0hOeiZoKuej8cCJ8hXnFcoN15Bkzpt7PNX+F/a64=",
       "System.ComponentModel.wasm": "sha256-m0ow8J0ELUpYQfZXbeUdVcJDENLYDJo7k6LwNqgkFrc=",
       "System.Console.wasm": "sha256-+WKTWgidqtLGu00IhlodOJPdKTZEQsgI7xEWnrRUtoY=",
@@ -47,7 +47,7 @@
       "System.Text.RegularExpressions.wasm": "sha256-J1p/ZH6QiYBeCstTXgLbZ6tBna03UN6+826la/B4k4Q=",
       "System.Threading.wasm": "sha256-bMaKahHCWt+EINevgdolWUJK23TFgVlDCio7vyJi01g=",
       "System.Private.CoreLib.wasm": "sha256-Eau2wshQsvncekN9DaW1CtSVi9rdBHOdsyKpVEk8UnM=",
-      "DDUP.wasm": "sha256-DAIixAvxyFKjgktotv9AsroiwVHUbjZgeLZYi5ccsLk="
+      "DDUP.wasm": "sha256-BIPg8Oh6r+uhanELbnhWt66ZfQPypEMwHBKKqaOT1uA="
     }
   },
   "cacheBootResources": true,

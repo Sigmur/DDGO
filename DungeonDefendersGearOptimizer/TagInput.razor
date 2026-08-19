@@ -1,0 +1,96 @@
+@* A one-line text field that only tells its parent anything when the entry is committed.
+
+   Index.razor is one enormous component: every hero panel, the item grid and all the
+   dialogs re-render together. Binding a text field straight to a field on it meant one
+   full-page render per keystroke, which is unusable on a roster of twenty heroes. Keeping
+   the in-progress text in here confines that render to this handful of elements, and the
+   parent only hears about it on Enter or Add. *@
+
+<div class="@WrapperClass">
+    <input type="text"
+           class="@InputClass"
+           placeholder="@Placeholder"
+           maxlength="@MaxLength"
+           value="@_value"
+           @ref="_inputRef"
+           @oninput="OnInput"
+           @onkeydown="OnKeyDown" />
+    <button type="button" class="@ButtonClass" @onclick="Submit"
+            disabled="@(string.IsNullOrWhiteSpace(_value))">@SubmitLabel</button>
+    @if (OnCancel.HasDelegate)
+    {
+        <button type="button" class="@ButtonClass" @onclick="OnCancel">@CancelLabel</button>
+    }
+</div>
+
+@code {
+    [Parameter] public string Placeholder { get; set; } = "";
+    [Parameter] public int MaxLength { get; set; } = 24;
+
+    // Styling is passed in rather than owned here: the three call sites sit in a popover, a
+    // settings row and a rename row, each with its own established look.
+    [Parameter] public string WrapperClass { get; set; } = "";
+    [Parameter] public string InputClass { get; set; } = "";
+    [Parameter] public string ButtonClass { get; set; } = "";
+    [Parameter] public string SubmitLabel { get; set; } = "Add";
+    [Parameter] public string CancelLabel { get; set; } = "Cancel";
+
+    // Seeds the field (rename). Re-applied only when the value actually changes, so an
+    // unrelated parent render cannot wipe what the user is halfway through typing.
+    [Parameter] public string InitialValue { get; set; } = "";
+
+    // Clear the field after a successful submit. Off for rename, where the committed text is
+    // the new state and an empty box afterwards would read as "it did not take".
+    [Parameter] public bool ClearOnSubmit { get; set; } = true;
+
+    [Parameter] public bool AutoFocus { get; set; } = false;
+
+    [Parameter] public EventCallback<string> OnSubmit { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private string _value = "";
+    private string _lastInitial = "";
+    private ElementReference _inputRef;
+    private bool _focusPending;
+
+    protected override void OnParametersSet()
+    {
+        if (InitialValue != _lastInitial)
+        {
+            _lastInitial = InitialValue;
+            _value = InitialValue;
+            _focusPending = AutoFocus;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        _lastInitial = InitialValue;
+        _value = InitialValue;
+        _focusPending = AutoFocus;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusPending) return;
+        _focusPending = false;
+        try { await _inputRef.FocusAsync(); } catch { /* element already gone */ }
+    }
+
+    private void OnInput(ChangeEventArgs e) => _value = e.Value?.ToString() ?? "";
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Submit();
+        else if (e.Key == "Escape" && OnCancel.HasDelegate) await OnCancel.InvokeAsync();
+    }
+
+    private async Task Submit()
+    {
+        string text = (_value ?? "").Trim();
+        if (text.Length == 0) return;
+
+        if (ClearOnSubmit) _value = "";
+        await OnSubmit.InvokeAsync(text);
+    }
+}

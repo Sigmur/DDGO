@@ -1,4 +1,4 @@
-// wwwroot/ddgoData.js
+﻿// wwwroot/ddgoData.js
 //
 // Portable import/export of everything this browser remembers about DDGO, so a
 // setup can be moved between origins (localhost dev server <-> the published
@@ -195,6 +195,42 @@ window.ddgoData = (function () {
             }
 
             return { ok: true, message: "Imported " + notes.join(" + ") + ". Reloading...", reload: true };
+        },
+
+        // Wipes everything this origin remembers about DDGO: every "ddgo.*" localStorage
+        // key and the whole dropzone_db object store (cached save bytes, its filename and
+        // the FileSystemFileHandle). Returns a summary for the status line.
+        //
+        // The store is cleared key by key rather than with deleteDatabase: the helpers in
+        // dropzone.js open a fresh connection per call and never close them, so a delete
+        // would block on those open connections and never settle.
+        clearAll: async function () {
+            const keys = ddgoKeys();
+            for (const key of keys) localStorage.removeItem(key);
+
+            let files = 0;
+            try {
+                const dz = window.dropzone;
+                for (const key of Object.values(dz.IDB_KEYS)) {
+                    if (await dz.idbGet(key) !== undefined) files++;
+                    await dz.idbDelete(key);
+                }
+            } catch (e) {
+                console.warn("ddgoData: could not clear the cached save file", e);
+                return {
+                    ok: false,
+                    message: "Settings were cleared but the cached save file could not be removed.",
+                    reload: true
+                };
+            }
+
+            return {
+                ok: true,
+                message: "Cleared " + keys.length + " setting(s)"
+                    + (files > 0 ? " and the cached save file" : "")
+                    + ". Reloading...",
+                reload: true
+            };
         },
 
         reload: function () { location.reload(); }

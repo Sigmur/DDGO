@@ -737,6 +737,18 @@ th.dps-type-cell .th-center {
     font-size: 12px;
 }
 
+/* Underlined rather than coloured: this line is deliberately quiet, and an accent-coloured
+   word in it would pull more attention than the version it sits in deserves. */
+.build-link {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.build-link:hover {
+    color: var(--text-secondary);
+}
+
 h1 {
     margin-bottom: 0px;
 }
@@ -1616,6 +1628,20 @@ live-btn {
 
 /* Secondary actions that should not compete with Load/reload: no min-width floor and a
    tighter box, so the button is only as wide as its content. */
+/* Destructive, and sitting in a row of ordinary ghost buttons - it has to not look like
+   one of them. */
+.dz2-btn-danger {
+    background: var(--bg-surface);
+    color: #c0392b;
+    border-color: rgba(192, 57, 43, 0.55);
+}
+
+.dz2-btn-danger:hover {
+    background: #c0392b;
+    border-color: #96271b;
+    color: #fff;
+}
+
 .dz2-btn-slim {
     min-width: 0;
     padding: 4px 10px;
@@ -1958,6 +1984,79 @@ live-btn {
     color: #b8860b;
 }
 
+/* Amber and always lit, matching the per-slot padlocks inside the panel - lock state has
+   to read across the whole row without hovering each panel in turn. */
+.panel-icon-btn--locked,
+.panel-icon-btn--locked:hover {
+    opacity: 1;
+    background: rgba(232, 165, 42, 0.18);
+    border-color: rgba(232, 165, 42, 0.9);
+    color: #a06a00;
+}
+
+/* ===== Drag handle ===== */
+
+/* A span, not a button: it exists to be dragged, and draggable is on it alone so the
+   number input in the same strip stays selectable. */
+.panel-drag-handle {
+    width: 20px;
+    height: 28px;
+    flex: 0 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-tertiary);
+    opacity: 0.5;
+    cursor: grab;
+    border-radius: 4px;
+    transition: opacity 0.15s, background 0.15s;
+}
+
+.panel-drag-handle:hover {
+    opacity: 1;
+    background: var(--bg-surface-hover);
+}
+
+.panel-drag-handle:active {
+    cursor: grabbing;
+}
+
+.panel-drag-handle svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+    pointer-events: none;
+}
+
+/* Drag feedback. Classes are toggled from panelDrag.js rather than Blazor state: dragover
+   fires many times a second and a render per tick would redraw every hero panel. */
+.panel-slot.panel-dragging {
+    opacity: 0.4;
+}
+
+/* An insertion caret on the edge the panel would land against, drawn inside the slot's
+   own border box so it never widens the row. */
+.panel-slot.panel-drop-before::before,
+.panel-slot.panel-drop-after::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent-check);
+    z-index: 5;
+    pointer-events: none;
+}
+
+.panel-slot.panel-drop-before::before {
+    left: -7px;
+}
+
+.panel-slot.panel-drop-after::before {
+    right: -7px;
+}
+
 .panel-lock {
     display: flex;
     align-items: center;
@@ -1991,14 +2090,19 @@ live-btn {
     border: 1px solid var(--border-default);
     background: var(--bg-surface);
     color: var(--text-secondary);
-    font-size: 18px;
     line-height: 1;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    opacity: 0.7;
+    opacity: 0.85;
     transition: opacity 0.15s, background 0.15s;
+}
+
+.panel-remove-btn svg {
+    width: 12px;
+    height: 12px;
+    display: block;
 }
 
 .panel-remove-btn:hover {
@@ -3055,6 +3159,46 @@ table.grid.compact-table td.cell-name
     color: #fff;
 }
 
+/* Destructive confirm. Deliberately not the same blue as Apply: the two dialogs look
+   alike, and this one does not come back. */
+.aer-btn-danger {
+    background: #c0392b;
+    border-color: #96271b;
+    color: #fff;
+}
+
+.aer-btn-danger:hover {
+    background: #d0432f;
+}
+
+/* Two lines of text in the shared report chrome, which is sized for a wide table. */
+.confirm-dialog {
+    width: min(460px, 100%);
+}
+
+/* The "nothing on disk is touched" line: same size as the warning above it, but quieter,
+   so the dialog reads as one paragraph of consequence and one of reassurance. */
+.confirm-reassure {
+    margin-top: 8px;
+    color: var(--text-tertiary);
+}
+
+/* Kept off the row of export/import buttons above by its own separator. */
+.settings-danger {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-default);
+}
+
+.settings-danger-note {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
 .aer-btn:disabled {
     opacity: 0.6;
     cursor: default;
@@ -3099,6 +3243,12 @@ table.grid.compact-table td.cell-name
 .settings-btn-icon {
     font-size: 15px;
     line-height: 1;
+}
+
+.settings-btn-lock {
+    width: 14px;
+    height: 14px;
+    display: block;
 }
 
 .settings-backdrop {
@@ -3229,4 +3379,451 @@ table.grid.compact-table td.cell-name
     max-width: 100%;
     overflow-wrap: anywhere;
     font-size: 11.5px;
+}
+
+
+/* ============================================================================
+   HERO TAGS
+   ----------------------------------------------------------------------------
+   Every tag chip carries a --tag-h custom property set from the tag name in C#,
+   so one hue drives the dot, the border and the selected fill wherever that tag
+   appears. Nothing here hardcodes a colour per tag, and no palette needs to be
+   stored or migrated.
+
+   Lightness is fixed per theme rather than per hue, so a yellow tag and a blue
+   tag sit at the same visual weight instead of one of them glowing.
+   ============================================================================ */
+
+/* The --tag-s / --tag-l / --tag-fill-a tokens live in app.css: Blazor rewrites every
+   selector in this file to `sel[b-xxxxxxxx]`, and `:root[b-xxxxxxxx]` matches nothing. */
+
+/* ---- filter bar ---- */
+
+.tagfilter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px 6px;
+}
+
+.tagfilter-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-right: 2px;
+}
+
+.tagfilter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.tagfilter-chip:hover {
+    border-color: hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+    color: var(--text-primary);
+}
+
+/* Selected chips are the filter's entire state, so they read as filled rather than
+   merely outlined - at ten tags an outline difference is not enough. */
+.tagfilter-chip.on {
+    background: hsla(var(--tag-h, 210), var(--tag-s), var(--tag-l), var(--tag-fill-a));
+    border-color: hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+    color: hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+}
+
+.tagfilter-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+    flex: 0 0 8px;
+}
+
+.tagfilter-count {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.65;
+}
+
+/* "No tag" is a state, not a tag: grey, and no colour dot. */
+.tagfilter-chip--untagged {
+    --tag-h: 0;
+    --tag-s: 0%;
+    --tag-l: 45%;
+    font-style: italic;
+}
+
+.tagfilter-status {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-left: 4px;
+}
+
+.tagfilter-clear {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.tagfilter-clear:hover {
+    border-color: var(--accent-check);
+    color: var(--text-primary);
+}
+
+/* ---- chips on a panel ---- */
+
+/* Sits inside the panel's own .cpc-footer, ahead of the hovered-item line, so the tags and
+   whatever the pointer is over share one bottom row. Sized to fit that row's fixed height -
+   it stays fixed so nothing in the panel moves as the pointer crosses the gear grid. */
+.panel-tagbar {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.panel-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 16px;
+    gap: 1px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 0 3px 0 7px;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+    background: hsla(var(--tag-h, 210), var(--tag-s), var(--tag-l), var(--tag-fill-a));
+    color: hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+}
+
+.panel-tag-text {
+    white-space: nowrap;
+}
+
+/* Reserves its width at all times and only fades in on hover, so the chip does not change
+   size under the pointer - and so a row of panels is not lined with little × buttons that
+   all look like they want dismissing. No background of its own: at this size a hover pill
+   behind a cross reads as a smudge rather than a button. */
+.panel-tag-x {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.12s;
+}
+
+.panel-tag-x svg {
+    width: 7px;
+    height: 7px;
+    display: block;
+}
+
+.panel-tag:hover .panel-tag-x {
+    opacity: 0.75;
+}
+
+.panel-tag-x:hover {
+    opacity: 1;
+}
+
+/* The tag button in the control strip, once the panel carries any. */
+.panel-icon-btn--tagged {
+    opacity: 1;
+    color: var(--accent-check);
+    border-color: var(--accent-check);
+}
+
+/* ---- per-panel tag picker ---- */
+
+.panel-tagpick {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+/* Catches the click that closes the popover. Below the menu, above everything else. */
+.tagmenu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+}
+
+.tagmenu {
+    position: absolute;
+    z-index: 1201;
+    top: calc(100% + 6px);
+    left: 0;
+    width: 220px;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.tagmenu-head {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tagmenu-empty {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+/* Capped so a long tag library scrolls inside the popover instead of running off the
+   bottom of a hero panel. */
+.tagmenu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.tagmenu-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.tagmenu-item:hover {
+    background: var(--bg-surface-hover);
+}
+
+.tagmenu-item.on {
+    color: hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+    font-weight: 650;
+}
+
+.tagmenu-check {
+    width: 12px;
+    flex: 0 0 12px;
+    font-size: 11px;
+}
+
+.tagmenu-dot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 50%;
+    background: hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+}
+
+.tagmenu-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tagmenu-new {
+    display: flex;
+    gap: 4px;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 6px;
+}
+
+.tagmenu-new input {
+    flex: 1 1 auto;
+    min-width: 0;
+    font: inherit;
+    font-size: 12px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.tagmenu-add {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.tagmenu-add:hover:not(:disabled) {
+    border-color: var(--accent-check);
+    color: var(--text-primary);
+}
+
+.tagmenu-add:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* ---- settings: tag library ---- */
+
+.taglib {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 8px 0;
+}
+
+.taglib-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+}
+
+.taglib-dot {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    border-radius: 50%;
+    background: hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+}
+
+.taglib-name {
+    font-size: 13px;
+    font-weight: 650;
+    color: hsl(var(--tag-h, 210), var(--tag-s), var(--tag-l));
+}
+
+/* Pushes the buttons to the right edge and carries the usage count that makes Delete's
+   consequence legible before it is pressed. */
+.taglib-count {
+    flex: 1 1 auto;
+    font-size: 11px;
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+}
+
+.taglib-btn {
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.taglib-btn:hover {
+    border-color: var(--accent-check);
+    color: var(--text-primary);
+}
+
+.taglib-btn--danger:hover {
+    background: #c0392b;
+    border-color: #96271b;
+    color: #fff;
+}
+
+.taglib-rename {
+    flex: 1 1 auto;
+    min-width: 0;
+    font: inherit;
+    font-size: 13px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--accent-check);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.taglib-empty {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    padding: 4px 2px;
+}
+
+.taglib-new {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.taglib-new input {
+    flex: 0 1 180px;
+    min-width: 0;
+    font: inherit;
+    font-size: 13px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+/* Second scope line in the Auto Equip report header. */
+.aer-filter--heroes {
+    padding-top: 0;
+}
+
+/* Filtered out by the tag bar. Hidden, never unmounted - see the comment on .panel-slot in
+   Index.razor for what unmounting a hero panel destroys. */
+.panel-slot.panel-hidden {
+    display: none;
+}
+
+/* TagInput renders its own wrapper, so the rename row needs one that fills the library row
+   the way the old inline input did. */
+.taglib-renamewrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
 }

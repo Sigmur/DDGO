@@ -254,19 +254,28 @@
                 e.stopPropagation();
             };
 
+            // A drag that started inside the page - reordering hero panels - is not an
+            // incoming file. These handlers run in the capture phase and stopPropagation,
+            // so without this they would swallow the drag before it reached its own
+            // element, and light up the .dun drop zone the whole time it was moving.
+            const internalDrag = () => !!(window.panelDrag && window.panelDrag.isActive());
+
             // Prevent default navigation for drops anywhere (capture phase)
             document.addEventListener("dragenter", (e) => {
+                if (internalDrag()) return;
                 stop(e);
                 currentDotNetRef.invokeMethodAsync("SetDragOver", true);
             }, true);
 
             document.addEventListener("dragover", (e) => {
+                if (internalDrag()) return;
                 stop(e);
                 if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
                 currentDotNetRef.invokeMethodAsync("SetDragOver", true);
             }, true);
 
             document.addEventListener("dragleave", (e) => {
+                if (internalDrag()) return;
                 if (!e.relatedTarget) {
                     stop(e);
                     currentDotNetRef.invokeMethodAsync("SetDragOver", false);
@@ -274,6 +283,7 @@
             }, true);
 
             document.addEventListener("drop", async (e) => {
+                if (internalDrag()) return;
                 e.preventDefault();
 
                 const dt = e.dataTransfer;
