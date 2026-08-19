@@ -993,3 +993,164 @@ html .character-panel .rs-btnlabel {
     object-fit: contain;
     display: block;
 }
+
+/* ===== Hovered gear tooltip in the hero panel =====
+   Built as raw HTML by CharacterPanel.BuildItemTooltip and injected as a MarkupString, so
+   like .tt-chip above it carries no Blazor scope attribute and lives here rather than in a
+   .razor.css file.
+
+   Widths are sized against .tooltip-box's 420px cap: 44 label + 8 gap + 4 x 82 cells +
+   3 x 5 gaps = 395, inside the ~396px the box's padding leaves. Change one, check the rest,
+   or the fourth column wraps and the alignment this exists for is gone. */
+.tip-item {
+    display: block;
+    text-align: left;
+}
+
+.tip-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.tip-dim {
+    opacity: 0.7;
+}
+
+.tip-hint {
+    font-size: 10px;
+    opacity: 0.65;
+    white-space: nowrap;
+}
+
+.tip-loc {
+    display: block;
+    opacity: 0.6;
+    margin-bottom: 3px;
+}
+
+.tip-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 0;
+}
+
+.tip-rowlabel {
+    flex: 0 0 44px;
+    width: 44px;
+    font-size: 0.85em;
+    opacity: 0.5;
+}
+
+.tip-cells {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.tip-cell {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 82px;
+}
+
+/* Matches .cpc-cellicon, so a stat is the same size here as in the panel behind the tooltip. */
+.tip-cell img {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+    opacity: 0.95;
+}
+
+/* A stat the piece does not roll: the column is held open, the icon fades back. */
+.tip-cell.tip-empty img {
+    opacity: 0.22;
+}
+
+.tip-vals {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.tip-lv {
+    font-size: 10px;
+    font-weight: 650;
+}
+
+.tip-rowlabel .tip-lv {
+    margin-left: 3px;
+}
+
+/* ===== Shift swap =====
+   The generic current/projected pair, used by both the gear tooltip and the hero panel's own
+   stat block. Both value sets are in the markup at once and the tooltip script toggles
+   .shift-upg on <html>, so the swap needs no re-render - which is what lets it land on a
+   tooltip that is already open.
+
+   Not named tip-* : the panel uses it too. */
+.swap-upg {
+    display: none;
+}
+
+html.shift-upg .swap-cur {
+    display: none;
+}
+
+html.shift-upg .swap-upg {
+    display: inline;
+}
+
+/* In a tooltip cell and in a hero panel cell alike, the projected value stacks its rank and
+   level cost on a second line underneath. */
+html.shift-upg .tip-vals .swap-upg,
+html.shift-upg .cpc-celltext .swap-upg {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Current values read green/red, the projection blue/purple, so which of the two you are
+   looking at is obvious without finding the hint. Light theme first, per the dark mode note
+   in CLAUDE.md: these sit on --tooltip-bg, which is light grey in one theme and near-black
+   in the other, so neither palette works for both.
+
+   The hero panel's own stat block borrows tip-upos and tip-lv for its shift view, so the
+   projected value and its level count look the same wherever they appear. */
+.tip-pos { color: #157a3a; font-weight: 650; }
+.tip-neg { color: #b3261e; font-weight: 650; }
+.tip-upos { color: #1a5fb4; font-weight: 650; }
+.tip-uneg { color: #7b2fbf; font-weight: 650; }
+.tip-lv { color: #1a5fb4; }
+
+html[data-theme="dark"] .tip-pos { color: #4ade80; }
+html[data-theme="dark"] .tip-neg { color: #ff8a8a; }
+html[data-theme="dark"] .tip-upos { color: #7cb2ff; }
+html[data-theme="dark"] .tip-uneg { color: #c9a0ff; }
+html[data-theme="dark"] .tip-lv { color: #7cb2ff; }
+
+/* A projected value the plan did not move: readable, but not competing with the ones it did. */
+.tip-flat {
+    opacity: 0.7;
+}
+
+/* Rank + level cost sit on one line under the projected value. */
+.tip-plan {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    white-space: nowrap;
+}
+
+/* Where this stat comes in the archetype's fill order. Quieter than the level count: it is
+   context for the number beside it, not the number itself. */
+.tip-rank {
+    font-size: 9px;
+    font-weight: 650;
+    opacity: 0.55;
+}

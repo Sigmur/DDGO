@@ -57,6 +57,12 @@ namespace DDUP
 		public int[] Resists = new int[4];
 		public int[] UpgradedResists = new int[4];
 
+		// Evaluator working state, like UpgradedStats: the stats an archetype would pour this
+		// item's levels into, in the order it fills them. Only stats the item actually rolls
+		// appear - one it never rolled can never be upgraded onto it. Rewritten by every
+		// evaluator call, and snapshotted/restored by EvalPreserving along with the rest.
+		public List<DDStat> UpgradeOrder = new();
+
 		public int WeaponDamageBonus = 0;
 		public int WeaponShotsPerSecondBonus = 0;
 		public int WeaponNumberOfProjectilesBonus = 0;
@@ -425,9 +431,14 @@ namespace DDUP
 
 
 		public string GetStringStatValue(DDStat stat,  bool showUpgradedStats, bool assumeSetBonuses, bool censor)
-		{			
-			int value = showUpgradedStats ? UpgradedStats[(int)stat] : Stats[(int)stat];
+			=> FormatStatValue(showUpgradedStats ? UpgradedStats[(int)stat] : Stats[(int)stat],
+							   assumeSetBonuses, censor);
 
+		// The same presentation rules, applied to a value the caller simulated itself - a panel
+		// projecting upgrades against its own hero's archetype cannot read UpgradedStats, which
+		// only ever holds the grid's simulation.
+		public string FormatStatValue(int value, bool assumeSetBonuses, bool censor)
+		{
 			if (assumeSetBonuses)
 			{
 				value = (value > 0) ? (int)Math.Ceiling(SetBonus * value) : value;

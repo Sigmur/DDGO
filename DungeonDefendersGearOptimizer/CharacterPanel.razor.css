@@ -167,29 +167,26 @@
     opacity: 0.95;
 }
 
+/* Two lines' worth of height is reserved whether or not the second line is showing: the shift
+   view adds a rank/cost line under the value, and without a floor here every panel on the page
+   would grow and shrink as the key goes down and up. The stat names that used to occupy this
+   space are gone - the icon identifies the stat, and the cell's tooltip names it. */
 .cpc-celltext {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     line-height: 1.05;
     min-width: 0;
-}
-
-.cpc-celllabel {
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    color: var(--text-muted);
-    white-space: nowrap;
+    min-height: 30px;
 }
 
 /* The shared .stat-val is absolutely positioned for the artwork panel. Here it
    is just the second line of its cell.
 
-   Fixed line box, not min-height: hovering a gear slot swaps every value for that
-   item's own contribution, and a stat the item does not carry renders empty. An
-   empty block collapsed to the 17px minimum while a filled one drew a ~18px line,
-   so the whole stat box - and everything under it - twitched as the pointer
-   crossed the gear grid. */
+   Fixed line box, not min-height: the cell swaps between the current value and the
+   projected one as Shift is held, and the two are not the same width. A line box
+   that sizes to its content lets the whole stat box - and everything under it -
+   twitch on every press and release. */
 .stat-val {
     position: static;
     transform: none;
@@ -386,10 +383,10 @@
     box-shadow: 0 0 0 1px rgba(232, 165, 42, 0.7);
 }
 
-/* ---- hover footer ---- */
+/* ---- footer ---- */
 
-/* Reserves its height whether or not anything is hovered, so the panel does not
-   jump as the pointer crosses the gear grid. */
+/* Reserves its height whether or not the page has put any tags in it, so panels in a row stay
+   the same height as each other. */
 .cpc-footer {
     display: flex;
     align-items: center;
@@ -400,26 +397,6 @@
     color: var(--text-tertiary);
     white-space: nowrap;
     overflow: hidden;
-}
-
-/* The hovered item's name now shares this row with the panel's tag chips, so it has to be
-   the part that gives way rather than pushing the location off the end. (The chips carry
-   Index.razor's scope attribute, not this file's, so they cannot be styled from here.) */
-.cpc-foot-name {
-    min-width: 0;
-}
-
-.cpc-foot-name {
-    font-weight: 700;
-    color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.cpc-foot-loc {
-    margin-left: auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 
@@ -532,4 +509,27 @@
 
 .equip-lock--on img {
     opacity: 1;
+}
+
+/* Shift hint in the subline, and the per-stat level count beside a projected value. Both are
+   secondary to the number they annotate. */
+.cpc-swaphint {
+    font-size: 10px;
+    opacity: 0.55;
+    white-space: nowrap;
+}
+
+.cpc-swaphint--on {
+    opacity: 0.8;
+}
+
+/* Second line of a stat cell in the shift view: fill-order rank, then the levels that stat
+   costs across every equipped piece. Same pairing as a gear tooltip cell. */
+.cpc-upgplan {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    height: 11px;
+    line-height: 11px;
+    white-space: nowrap;
 }

@@ -1,4 +1,5 @@
-﻿@using System.Text.RegularExpressions
+﻿@using System.Text
+@using System.Text.RegularExpressions
 @using DDUP
 @using System.Linq
 @CompactPanel()
@@ -64,6 +65,12 @@
                     <span class="cpc-level">@CharacterString</span>
                     <span class="cpc-total"
                           data-tooltip="Combined rating of everything equipped on this panel, scored with this panel's archetype">Total @EquippedTotalRating</span>
+                    @* Same shift key as the gear tooltips, announced once per panel rather than
+                       on every cell. *@
+                    <span class="cpc-swaphint swap-cur"
+                          data-tooltip="Hold Shift to show every equipped piece taken to its own maximum level, upgraded in this archetype's stat priority order.">shift: upgraded</span>
+                    <span class="cpc-swaphint cpc-swaphint--on swap-upg"
+                          data-tooltip="Upgrade levels needed across all equipped pieces to reach these totals.">upgraded &middot; &#9650;@TotalUpgradeLevels</span>
                 </div>
                 @* What this panel's archetype is actually scoring for, every weighted stat.
                    Previously only visible by hovering the dropdown or opening the Auto Equip
@@ -100,18 +107,11 @@
             }
         </div>
 
-        @* The bottom line carries two unrelated things that both belong to this hero and
-           neither of which deserves a row of its own: whatever the pointer is over, and the
-           panel's tags, injected by the page because tags are row metadata the panel itself
-           knows nothing about. *@
+        @* The panel's tags, injected by the page because tags are row metadata the panel itself
+           knows nothing about. This line also used to echo the hovered item's name, level and
+           location; the gear tooltip carries all three now. *@
         <div class="cpc-footer">
             @FooterLeft
-            @if (HoveredEquipment is not null)
-            {
-                <span class="cpc-foot-name">@HoveredEquipment.Name</span>
-                <span class="cpc-foot-level">@ItemLevelString</span>
-                <span class="cpc-foot-loc">@ItemLocationString</span>
-            }
         </div>
     </div>;
 
@@ -144,8 +144,8 @@
                 <div class="cpc-cell" data-tooltip="@DDDatabase.DDStatToLongString(s)">
                     <img class="cpc-cellicon" src="@GetStatIcon(s)" alt="" />
                     <span class="cpc-celltext">
-                        <span class="cpc-celllabel">@DDDatabase.DDStatToString(s)</span>
-                        @GetShownStat(s)
+                        <span class="swap-cur">@GetShownStat(s)</span>
+                        <span class="swap-upg">@GetUpgradedStat(s)</span>
                     </span>
                 </div>
             }
@@ -161,8 +161,8 @@
                 <div class="cpc-cell" data-tooltip="@(CompactResistNames[r] + " Resistance")">
                     <img class="cpc-cellicon" src="@GetResistIcon(r)" alt="" />
                     <span class="cpc-celltext">
-                        <span class="cpc-celllabel">@CompactResistNames[r]</span>
-                        @GetShownResist(r)
+                        <span class="swap-cur">@GetShownResist(r)</span>
+                        <span class="swap-upg">@GetUpgradedResist(r)</span>
                     </span>
                 </div>
             }
@@ -212,8 +212,7 @@
 
     private RenderFragment CompactSlotCore(string slot, ItemViewRow? row, string tierTag, string name, bool usable) =>
     @<div class="cpc-slot @tierTag @(row is null ? "cpc-slot--empty" : "") @(usable ? "" : "cpc-slot--invalid") @ChangedClass(slot) @LockedClass(slot)"
-          @onmouseenter="() => OnHoverStart(slot)"
-          @onmouseleave="OnHoverEnd">
+          data-tooltip="@(row is null ? null : BuildItemTooltip(row))">
         <div class="cpc-slot-art"
              @onclick="async () => { if (row is not null) await ClickEquipment(row); }"
              @oncontextmenu="async () => { if (row is not null) await RightClickEquipment(row); }"
@@ -255,9 +254,6 @@
     private string? SelectedRatingMode;
     public string? SelectedHero;
     public DDHeroInfo? SelectedHeroInfo { get; set; }
-    public ItemViewRow? HoveredEquipment { get; set; }
-    private string ItemLevelString = "";
-    private string ItemLocationString = "";
     private string CharacterString = "";    
 
     // Raw strings shown in the RadioSelect. Format matters:
@@ -316,11 +312,11 @@
     // Deliberately gear-only: hero level-up points are constant across a run and cancel out of
     // a before/after delta.
     //
-    // atFullUpgrade ignores the panel's ShowUpgraded toggle on purpose. The Auto Equip All
-    // report compares both sides at their maximum, because mixing bases punishes a freshly
-    // dropped piece for being unupgraded: a maxed Supreme beats a level-0 Ult++ on current
-    // stats, so the honest end-state gain would read as a loss. What the swap actually costs
-    // is reported separately as upgrade levels.
+    // atFullUpgrade is what the Auto Equip All report passes: it compares both sides at their
+    // maximum, because mixing bases punishes a freshly dropped piece for being unupgraded - a
+    // maxed Supreme beats a level-0 Ult++ on current stats, so the honest end-state gain would
+    // read as a loss. What the swap actually costs is reported separately as upgrade levels.
+    // The panel itself always shows current values.
     public int[] StatTotalsForGear(IEnumerable<ItemViewRow> items, bool atFullUpgrade)
     {
         var totals = new int[11];
@@ -382,11 +378,18 @@
 
     public int[] ShownStat = new int[11];
     public int[] ShownResist = new int[4];
-    // Whether equipped-item stats are shown as they would be at full upgrade, or as they are
-    // right now. Defaults to current values: the panel is mostly used to identify gear sitting
-    // in the stash, where the upgraded numbers do not match what the game shows.
-    private bool ShowUpgraded = false;
-    private bool CensorUltPlusPlus = false;   
+
+    // The same totals with every equipped piece taken to its own ceiling under this hero's
+    // archetype - the panel-wide version of the gear tooltip's shift view, shown by the same
+    // .shift-upg class. Recomputed alongside the current totals so the two can never drift.
+    public int[] UpgradedShownStat = new int[11];
+    public int[] UpgradedShownResist = new int[4];
+    public int[] UpgradeLevelsPerStat = new int[11];
+    public int TotalUpgradeLevels;
+
+    // Stat index -> place in this archetype's fill order, 1-based.
+    public Dictionary<int, int> UpgradeRank = new();
+    private bool CensorUltPlusPlus = false;
     private bool bHasArmorSetBonus = false;
 
     public void SetUIFlags( bool bCensorUltPlusPlus )
@@ -394,17 +397,6 @@
         CensorUltPlusPlus = bCensorUltPlusPlus;
         UpdateCharacterTotalStats();
     }
-
-    public void SetShowUpgraded(bool showUpgraded)
-    {
-        if (ShowUpgraded == showUpgraded) return;
-
-        ShowUpgraded = showUpgraded;
-        UpdateCharacterTotalStats();
-        StateHasChanged();
-    }
-
-    public bool GetShowUpgraded() => ShowUpgraded;
 
 
     private const string DefaultHeroName = "Test Jester";
@@ -424,13 +416,6 @@
 
     private string GetResistIcon(int resist)
     {
-        if (HoveredEquipment != null)
-        {
-            int baseStat = HoveredEquipment.UpgradedResists[resist];
-            if (baseStat == 0)
-                return "png/empty.png";            
-        }
-
         if (resist == 0) return "png/Generic Resistance.png";
         if (resist == 1) return "png/Fire Resistance.png";
         if (resist == 2) return "png/Lightning Resistance.png";
@@ -440,14 +425,6 @@
 
     private string GetStatIcon(DDStat statIn)
     {
-        if (HoveredEquipment != null)
-        {
-            if (HoveredEquipment.UpgradedStats[(int)statIn] == 0)
-            {
-                return "png/empty.png";
-            }
-        }
-
         if (SelectedHeroInfo != null)
         {
             HeroTemplateData template = HeroTemplateData.Map[SelectedHeroInfo.Template];
@@ -463,43 +440,71 @@
     // key: class name inside parentheses, eg "Apprentice"
     // value: icon url/path, eg "png/Apprentice_TinyIcon.png"
     private Dictionary<string, string> HeroIcons { get; set; }  = new(StringComparer.OrdinalIgnoreCase);
+    // The stat block always shows the hero. It used to be overwritten with the hovered item's
+    // numbers, which meant the hero and the piece could never be read at once; the item's own
+    // numbers now live in the slot tooltip instead. See BuildItemTooltip.
     private RenderFragment GetShownStat(DDStat statIn)
     {
         var statText = ShownStat[(int)statIn].ToString();
-
-        if (HoveredEquipment != null)
-            statText = HoveredEquipment.GetStringStatValue(statIn, ShowUpgraded, bHasArmorSetBonus, CensorUltPlusPlus);
-
-        var isNegative = statText.StartsWith("-", StringComparison.Ordinal);
-
-        return GetShownStat(statText, isNegative, (HoveredEquipment != null));
+        return GetShownStat(statText, statText.StartsWith("-", StringComparison.Ordinal));
     }
 
-    private RenderFragment GetShownStat(string statText, bool bIsNegative, bool hover) =>
-    @<span class='stat-val @(hover ? "hover" : "") @(bIsNegative ? "negative-stat" : "")'>@statText</span>
+    private RenderFragment GetShownStat(string statText, bool bIsNegative) =>
+    @<span class='stat-val @(bIsNegative ? "negative-stat" : "")'>@statText</span>
     ;
 
 
     private RenderFragment GetShownResist(int r)
     {
         var statText = ShownResist[r].ToString() + "%";
-
-        if (HoveredEquipment != null)
-        {
-            int baseStat = (ShowUpgraded ? HoveredEquipment.UpgradedResists[r] : HoveredEquipment.Resists[r]);
-            float multiplier = (HoveredEquipment.IsArmor && bHasArmorSetBonus) ? HoveredEquipment.SetBonus : 1.0f;
-
-            if (baseStat < 0) multiplier = 1.0f;
-
-            statText = baseStat == 0 ? "" : ((int)Math.Ceiling(multiplier * baseStat)).ToString() + "%";
-        }
-
-        var isNegative = statText.StartsWith("-", StringComparison.Ordinal);
-        return GetShownResist(statText, isNegative, (HoveredEquipment != null));
+        return GetShownResist(statText, statText.StartsWith("-", StringComparison.Ordinal));
     }
 
-    private RenderFragment GetShownResist(string statText, bool bIsNegative, bool hover) =>
-    @<span class='stat-val resist @(hover?"hover":"") @(bIsNegative ? "negative-stat" : "")'>@statText</span>
+    private RenderFragment GetShownResist(string statText, bool bIsNegative) =>
+    @<span class='stat-val resist @(bIsNegative ? "negative-stat" : "")'>@statText</span>
+    ;
+
+    // ===== Shift view: the hero with every equipped piece upgraded =====
+    //
+    // Only a stat the projection actually moved is coloured, matching the gear tooltip: the
+    // blue is the list of what the levels buy, not decoration on every number. The level count
+    // rides alongside so the cost is next to what it bought.
+    private RenderFragment GetUpgradedStat(DDStat statIn)
+    {
+        int cur = ShownStat[(int)statIn];
+        int upg = UpgradedShownStat[(int)statIn];
+        return UpgradedValue(upg.ToString(), upg != cur, UpgradeLevelsPerStat[(int)statIn],
+                             UpgradeRank.TryGetValue((int)statIn, out var rk) ? rk : 0, resist: false);
+    }
+
+    private RenderFragment GetUpgradedResist(int r)
+    {
+        int cur = ShownResist[r];
+        int upg = UpgradedShownResist[r];
+        // No rank and no per-resist level count: resist upgrades sit outside the stat priority
+        // order, bought as a block to reach the target, so the only honest figure is the panel
+        // total in the subline.
+        return UpgradedValue(upg + "%", upg != cur, 0, 0, resist: true);
+    }
+
+    // Two lines, laid out like a gear tooltip cell: the projected value, then its place in the
+    // fill order and what it costs.
+    private RenderFragment UpgradedValue(string text, bool changed, int levels, int rank, bool resist) =>
+    @<text>
+        <span class='stat-val @(resist ? "resist" : "") @(text.StartsWith("-", StringComparison.Ordinal) ? "negative-stat" : "")'>
+            <span class="@(changed ? "tip-upos" : "")">@text</span>
+        </span>
+        <span class="cpc-upgplan">
+            @if (rank > 0)
+            {
+                <span class="tip-rank">(@rank)</span>
+            }
+            @if (levels > 0)
+            {
+                <span class="tip-lv">&#9650;@levels</span>
+            }
+        </span>
+    </text>
     ;
 
     // Nesting depth of the current bulk equip, if any. Loading a save unequips and
@@ -538,47 +543,94 @@
         bHasArmorSetBonus = true;
 
 
+        // The hero's own level-up points are the same in both columns: upgrading gear does not
+        // move them. Only the gear contribution differs.
         for (int i = 1; i < 11; i++)
         {
             ShownStat[i] = (SelectedHeroInfo != null) ? SelectedHeroInfo.Stats[i] : 0;
+            UpgradedShownStat[i] = ShownStat[i];
+            UpgradeLevelsPerStat[i] = 0;
         }
 
         for (int i = 0; i < 4; i++)
+        {
             ShownResist[i] = 0;
+            UpgradedShownResist[i] = 0;
+        }
+
+        TotalUpgradeLevels = 0;
+
+        // Every piece projected against this hero's archetype, uncapped, exactly as the gear
+        // tooltip does it - so the panel's shift view is the sum of the tooltips you would get
+        // by hovering each slot in turn, and the two can never disagree.
+        var (preset, custom) = Ratings.ResolveMode(SelectedRatingMode, CustomTargets);
+        var uncapped = custom?.WithoutExpectedLevel();
+
+        // Ranked at archetype level, not per item: this hero's cells cover ten pieces, and each
+        // piece's own order is filtered to the stats it happens to roll.
+        UpgradeRank.Clear();
+        var archetypeOrder = Ratings.UpgradeOrderFor(preset, custom);
+        for (int i = 0; i < archetypeOrder.Count; i++)
+            UpgradeRank[(int)archetypeOrder[i]] = i + 1;
 
         foreach (var v in EquippedItems)
         {
-            for (int i = 1; i < 11; i++)                
+            var r = v.Value;
+            Ratings.EvalProjecting(r, preset, uncapped, DpsMode, out var proj);
+
+            float Bonus(int baseStat) =>
+                (r.IsArmor && bHasArmorSetBonus && baseStat >= 0) ? r.SetBonus : 1.0f;
+
+            for (int i = 1; i < 11; i++)
             {
-                int baseStat = (ShowUpgraded ? v.Value.UpgradedStats[i] : v.Value.Stats[i]);
-                float multiplier = (v.Value.IsArmor && bHasArmorSetBonus) ? v.Value.SetBonus : 1.0f;
-                if (baseStat < 0) multiplier = 1.0f;                    
-                ShownStat[i] += (int)Math.Ceiling(multiplier * baseStat);
+                int baseStat = r.Stats[i];
+                ShownStat[i] += (int)Math.Ceiling(Bonus(baseStat) * baseStat);
+
+                int upgStat = proj.Stats[i];
+                UpgradedShownStat[i] += (int)Math.Ceiling(Bonus(upgStat) * upgStat);
+
+                int levels = Math.Max(0, upgStat - baseStat);
+                UpgradeLevelsPerStat[i] += levels;
+                TotalUpgradeLevels += levels;
             }
             for (int i = 0; i < 4; i++)
             {
-                int baseResist = (ShowUpgraded ? v.Value.UpgradedResists[i] : v.Value.Resists[i]);
-                float multiplier = (v.Value.IsArmor && bHasArmorSetBonus) ? v.Value.SetBonus : 1.0f;
-                if (baseResist < 0) multiplier = 1.0f;
+                int baseResist = r.Resists[i];
                 // always show resists for nightmare
-                ShownResist[i] += (int)Math.Ceiling(multiplier * baseResist);
+                ShownResist[i] += (int)Math.Ceiling(Bonus(baseResist) * baseResist);
 
+                int upgResist = proj.Resists[i];
+                UpgradedShownResist[i] += (int)Math.Ceiling(Bonus(upgResist) * upgResist);
             }
+
+            // Resist upgrades are bought as a block rather than per point, so they are counted
+            // from the evaluator's own figure instead of a per-resist difference. -1 means the
+            // requirement could not be met, which costs nothing because nothing is bought.
+            TotalUpgradeLevels += Math.Max(0, proj.ResistUpgrades);
         }
 
         for (int i = 1; i < 11; i++)
+        {
             ShownStat[i] = Math.Max(0, ShownStat[i]);
+            UpgradedShownStat[i] = Math.Max(0, UpgradedShownStat[i]);
+        }
 
         for (int i = 0; i < 4; i++ )
         {
-            if ( ShownResist[i] < 0.0f)
-                ShownResist[i] = Math.Min(90, (int)Math.Ceiling(ShownResist[i] * 0.55));
-            else
-                ShownResist[i] = Math.Min(90, (int)Math.Floor(ShownResist[i] * 0.55));
+            ShownResist[i] = ScaleShownResist(ShownResist[i]);
+            UpgradedShownResist[i] = ScaleShownResist(UpgradedShownResist[i]);
         }
 
         StateHasChanged();
     }
+
+    // The displayed resist is a scaled, capped version of the summed rolls. Negative totals use
+    // ceiling and positive ones floor, which is not symmetric - hence one helper rather than the
+    // same four lines written twice.
+    private static int ScaleShownResist(int summed) =>
+        summed < 0
+            ? Math.Min(90, (int)Math.Ceiling(summed * 0.55))
+            : Math.Min(90, (int)Math.Floor(summed * 0.55));
 
     private string SelectedHeroIconUrl
     {
@@ -963,48 +1015,230 @@
         UpdateCharacterTotalStats();
     }
 
-    private CancellationTokenSource? _hoverCts;
-    private const int HoverDelayMs = 150; // tweak to taste
+    // ===== Hovered item tooltip =====
+    //
+    // The same numbers the stat block used to be overwritten with, in the visual language the
+    // Equip Best report uses for its item comparisons: the item as the save file has it, under
+    // the panel's own set bonus and censor rules.
+    //
+    // Holding shift swaps in what the piece becomes once its upgrade levels are spent against
+    // this hero's archetype. That projection replaced a "show as upgraded" toggle that applied
+    // globally and said nothing about which stats the levels went into.
+    //
+    // Built per render for every filled slot, so it stays plain string work - no allocation of
+    // component state, and no dependency on which slot the pointer happens to be over.
 
+    private static string Esc(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
 
-    private async Task OnHoverStart(string slot)
+    // Layout, colours and the shift swap all live in app.css under .tip-* - the tooltip is
+    // rendered by MainLayout from a MarkupString, so scoped component CSS never reaches it.
+    //
+    // Both value sets are written into the same markup and CSS shows one or the other, keyed
+    // off a "shift-upg" class the tooltip script puts on <html>. Swapping in CSS rather than
+    // by re-rendering means the values change under a tooltip that is already open, with no
+    // round trip and no flicker.
+
+    // A stat the item does not carry keeps its cell and its icon, dimmed and with no number.
+    // The empty column is the information - it says "this piece rolls nothing here" in the
+    // same place you would have read the value.
+    //
+    // levels < 0 means "no cost to quote", which is not the same as zero: it is how the resist
+    // and weapon rows say their cost belongs to the whole row rather than to one cell.
+    //
+    // In the shift view only the stats the plan actually moved are coloured. A stat the
+    // archetype does not weigh gets no levels, so it is left in the plain text colour and the
+    // blue is a list of what to spend on rather than a wall of numbers.
+    // rank > 0 is this stat's place in the archetype's fill order, shown as (1), (2)... ahead of
+    // the level count. It is listed even when no levels reached the stat, because the point is
+    // to show what the archetype spends on first.
+    private static string TipCell(string icon, string current, string upgraded, int levels, int rank)
     {
-        _hoverCts?.Cancel();
-        _hoverCts = new CancellationTokenSource();
-        var token = _hoverCts.Token;
+        bool has = current.Length > 0 || upgraded.Length > 0;
+        bool changed = levels > 0 || !string.Equals(current, upgraded, StringComparison.Ordinal);
 
-        try
+        string Val(string v, string posClass, string negClass) =>
+            v.Length == 0 ? ""
+            : $"<span class='{(v.StartsWith("-", StringComparison.Ordinal) ? negClass : posClass)}'>{Esc(v)}</span>";
+
+        return $"<span class='tip-cell{(has ? "" : " tip-empty")}'>"
+             + $"<img src='{Esc(icon)}' alt='' />"
+             + "<span class='tip-vals'>"
+             + $"<span class='swap-cur'>{Val(current, "tip-pos", "tip-neg")}</span>"
+             + "<span class='swap-upg'>"
+             + (changed ? Val(upgraded, "tip-upos", "tip-uneg")
+                        : (upgraded.Length == 0 ? "" : $"<span class='tip-flat'>{Esc(upgraded)}</span>"))
+             + (rank > 0 || levels > 0
+                    ? "<span class='tip-plan'>"
+                      + (rank > 0 ? $"<span class='tip-rank'>({rank})</span>" : "")
+                      + (levels > 0 ? $"<span class='tip-lv'>&#9650;{levels}</span>" : "")
+                      + "</span>"
+                    : "")
+             + "</span></span></span>";
+    }
+
+    // A group with nothing at all in it collapses rather than printing a row of dead icons.
+    // rowLevels is the shift-only cost of the row as a whole, for the two groups whose upgrades
+    // are not bought one stat at a time.
+    private static string TipRow(string label, string inner, bool anyValue, int rowLevels = 0) =>
+        string.IsNullOrEmpty(inner) || !anyValue
+            ? ""
+            : "<span class='tip-row'>"
+            + $"<span class='tip-rowlabel'>{Esc(label)}"
+            + (rowLevels > 0 ? $"<span class='swap-upg tip-lv'>&#9650;{rowLevels}</span>" : "")
+            + "</span>"
+            + $"<span class='tip-cells'>{inner}</span>"
+            + "</span>";
+
+    // Mirrors ElementalIcon in Index.razor. The save stores an ordinal for the weapon's bonus
+    // damage type and nothing maps it to an element, so unknown ordinals fall back to generic.
+    private static string TipElementalIcon(int typeIndex) => typeIndex switch
+    {
+        2 => "png/item/Stat_Icon_DamageResistance_Fire.png",
+        4 => "png/item/Stat_Icon_DamageResistance_Lightning.png",
+        7 => "png/item/Stat_Icon_DamageResistance_Poison.png",
+        _ => "png/item/Stat_Icon_DamageResistance_Generic.png",
+    };
+
+    private string BuildItemTooltip(ItemViewRow r)
+    {
+        // Projected against THIS panel's archetype, not the grid's. EvalProjecting runs the
+        // hero's own evaluator and hands back what it simulated without leaving it on the row,
+        // which is the only way to ask "what would this piece become for this hero" - the row's
+        // own UpgradedStats always belong to whatever the grid is currently scoring.
+        var (preset, custom) = Ratings.ResolveMode(SelectedRatingMode, CustomTargets);
+
+        // Deliberately uncapped: a custom target's expected level is the budget the SCORER works
+        // to, and projecting against it would answer "what does this piece look like inside my
+        // budget". The question here is the other one - what the item is ultimately worth - so
+        // the projection spends its whole remaining level range.
+        Ratings.EvalProjecting(r, preset, custom?.WithoutExpectedLevel(), DpsMode, out var proj);
+
+        int totalLevels = Math.Max(0, r.MaxLevel - r.Level);
+
+        // Rank in the archetype's fill order, so the tooltip shows what to upgrade first.
+        var rank = new Dictionary<int, int>();
+        for (int i = 0; i < proj.Order.Count; i++)
+            rank[(int)proj.Order[i]] = i + 1;
+
+        var sb = new StringBuilder();
+        sb.Append("<span class='tip-item'>");
+
+        sb.Append("<span class='tip-head'>"
+                + $"<span>{Esc(r.Quality)} {Esc(string.IsNullOrWhiteSpace(r.PlainName) ? r.Name : r.PlainName)}"
+                + $" <span class='tip-dim'>(lvl {r.Level}/{r.MaxLevel})</span></span>"
+                + "<span class='tip-hint'>"
+                + "<span class='swap-cur'>shift for upgraded</span>"
+                + $"<span class='swap-upg'>at lvl {r.MaxLevel} &middot; &#9650;{totalLevels}</span>"
+                + "</span></span>");
+
+        var loc = GetLocationFunc?.Invoke(r) ?? r.Location;
+        if (!string.IsNullOrWhiteSpace(loc))
+            sb.Append($"<span class='tip-loc'>{Esc(loc)}</span>");
+
+        // Every stat in the group gets a cell whether the item rolls it or not, so the columns
+        // stay put; GetStringStatValue already returns "" for a zero, which is exactly the
+        // "no number" case. The sign is read off that same string, so a censored Ult++ value
+        // ("20x") still colours correctly.
+        //
+        // The unshifted view is the item as the save file has it, always. One upgrade level is
+        // one stat point, so the level cost of a stat is simply how far the projection moved it.
+        string Group(DDStat[] stats, out bool any)
         {
-            await Task.Delay(HoverDelayMs, token);
+            var cells = new StringBuilder();
+            bool found = false;
 
-            if (token.IsCancellationRequested)
-                return;
-
-            if (EquippedItems.TryGetValue(slot, out var item))
+            foreach (var s in stats)
             {
-                HoveredEquipment = item;
+                string cur = r.FormatStatValue(r.Stats[(int)s], bHasArmorSetBonus, CensorUltPlusPlus);
+                string upg = r.FormatStatValue(proj.Stats[(int)s], bHasArmorSetBonus, CensorUltPlusPlus);
+                int levels = Math.Max(0, proj.Stats[(int)s] - r.Stats[(int)s]);
 
-                var locationStr = GetLocationFunc?.Invoke(item) ?? item.Location;
-                ItemLocationString = locationStr ?? "";
-                ItemLevelString = $"Lvl {item.Level} / {item.MaxLevel}";
-                await InvokeAsync(StateHasChanged);
+                if (cur.Length > 0 || upg.Length > 0) found = true;
+
+                cells.Append(TipCell(GetStatIcon(s), Signed(cur), Signed(upg), levels, rank.TryGetValue((int)s, out var rk) ? rk : 0));
             }
+
+            any = found;
+            return cells.ToString();
         }
-        catch (TaskCanceledException)
+
+        string heroCells = Group(CompactHeroStats, out bool anyHero);
+        string abilityCells = Group(CompactAbilityStats, out bool anyAbility);
+        string towerCells = Group(CompactTowerStats, out bool anyTower);
+
+        sb.Append(TipRow("Hero", heroCells, anyHero));
+        sb.Append(TipRow("Ability", abilityCells, anyAbility));
+        sb.Append(TipRow("Tower", towerCells, anyTower));
+
+        // Same arithmetic GetShownResist used to do while hovering: set bonus applies to
+        // armour, but never to a negative roll.
+        //
+        // Resists carry no per-cell level count on purpose: the evaluator buys them as a block
+        // to reach the target resist, so the only honest figure is one cost for the whole row.
+        var res = new StringBuilder();
+        bool anyResist = false;
+
+        string ResistText(int raw)
         {
-            // expected when hover changes quickly
+            float multiplier = (r.IsArmor && bHasArmorSetBonus && raw > 0) ? r.SetBonus : 1.0f;
+            int shown = (int)Math.Ceiling(multiplier * raw);
+            return shown == 0 ? "" : (shown > 0 ? "+" : "") + shown + "%";
         }
+
+        foreach (var i in CompactResists)
+        {
+            string cur = ResistText(r.Resists[i]);
+            string upg = ResistText(proj.Resists[i]);
+
+            if (cur.Length > 0 || upg.Length > 0) anyResist = true;
+            res.Append(TipCell(GetResistIcon(i), cur, upg, -1, 0));
+        }
+
+        sb.Append(TipRow("Resist", res.ToString(), anyResist, Math.Max(0, proj.ResistUpgrades)));
+
+        // Weapon rolls are not in the stat block at all, so this is new information rather
+        // than something being relocated - but it is what the report's comparison shows, and
+        // it is the half of a weapon that the panel could never tell you about. Gated on the
+        // rolls themselves rather than on Type, so a pet carrying them gets the row too.
+        //
+        // Unlike the four groups above, only the rolls that exist get a cell: which of these a
+        // piece can carry varies by weapon family, so there is no fixed column set to hold
+        // open and nine dead icons would be noise rather than information.
+        var weapon = new (string icon, int value)[]
+        {
+            ("png/item/EquipmentStatIcon_BaseDamage.png",         r.WeaponDamageBonus),
+            ("png/item/EquipmentStatIcon_RangedDamage.png",       r.WeaponAltDamageBonus),
+            (TipElementalIcon(r.WeaponAdditionalDamageTypeIndex), r.WeaponAdditionalDamageAmount),
+            ("png/item/EquipmentStatIcon_ShotsPerSecond.png",     r.WeaponShotsPerSecondBonus),
+            ("png/item/EquipmentStatIcon_ClipAmmo.png",           r.WeaponClipAmmoBonus),
+            ("png/item/EquipmentStatIcon_NumProjectiles.png",     r.WeaponNumberOfProjectilesBonus),
+            ("png/item/EquipmentStatIcon_KnockbackBonus.png",     r.WeaponKnockbackBonus),
+            ("png/item/EquipmentStatIcon_ChargeSpeed.png",        r.WeaponChargeSpeedBonus),
+            ("png/item/EquipmentStatIcon_BlockingResistance.png", r.WeaponBlockingBonus),
+        };
+
+        var w = new StringBuilder();
+        bool anyWeapon = false;
+        foreach (var (icon, value) in weapon)
+        {
+            if (value == 0) continue;
+            anyWeapon = true;
+
+            // Values repeat on both sides: no evaluator projects weapon rolls per stat, so the
+            // shift view can only report the levels the plan sets aside for them, on the row.
+            string txt = (value > 0 ? "+" : "") + value;
+            w.Append(TipCell(icon, txt, txt, -1, 0));
+        }
+        sb.Append(TipRow("Weapon", w.ToString(), anyWeapon, proj.WeaponLevels));
+
+        sb.Append("</span>");
+        return sb.ToString();
     }
 
-
-    private void OnHoverEnd()
-    {
-        _hoverCts?.Cancel();
-        HoveredEquipment = null;    
-        ItemLevelString = "";
-        ItemLocationString = "";
-        StateHasChanged();
-    }
+    // "+202" / "-89". The colour classes read the sign back off this string, so a censored
+    // Ult++ value ("20x") is signed and coloured like any other.
+    private static string Signed(string v) =>
+        v.Length == 0 || v.StartsWith("-", StringComparison.Ordinal) ? v : "+" + v;
 
 }
    

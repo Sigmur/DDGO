@@ -169,6 +169,22 @@
 				},
 				true
 			);
+
+			// Shift swaps the hero panel's gear tooltip between current values and the
+			// projection after upgrades. Unlike H above, this does NOT re-show the tooltip:
+			// both value sets are already in its markup and app.css picks between them off
+			// this class, so the swap lands on a tooltip that is already open, instantly and
+			// without a round trip through .NET.
+			const setShiftUpgrade = (on) =>
+				document.documentElement.classList.toggle("shift-upg", on);
+
+			window.addEventListener("keydown", (e) => { if (e.key === "Shift") setShiftUpgrade(true); }, true);
+			window.addEventListener("keyup", (e) => { if (e.key === "Shift") setShiftUpgrade(false); }, true);
+
+			// Alt-tabbing away while holding shift never delivers the keyup, which would leave
+			// every tooltip stuck on the upgraded view until the key was pressed and released
+			// again.
+			window.addEventListener("blur", () => setShiftUpgrade(false));
 		};
 
 

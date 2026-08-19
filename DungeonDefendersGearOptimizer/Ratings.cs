@@ -560,6 +560,22 @@ namespace DDUP
 			// 0 keeps the original behaviour (spend the item's whole remaining level range).
 			public int ExpectedLevel = 0;
 
+			// A copy that spends the item's whole remaining level range whatever this target's
+			// expected level is. For showing a piece's full ceiling rather than the budget the
+			// scorer works to. Arrays are shared by reference: no evaluator mutates a target.
+			public CustomTarget WithoutExpectedLevel() => ExpectedLevel == 0 ? this : new CustomTarget
+			{
+				Name = Name,
+				Weights = Weights,
+				Minimums = Minimums,
+				CharacterMinimums = CharacterMinimums,
+				MinResist = MinResist,
+				ExpectedLevel = 0,
+				Icon = Icon,
+				EquipBestWeapons = EquipBestWeapons,
+				EquipBestPets = EquipBestPets,
+			};
+
 			// Path to the icon shown beside this target in the hero dropdowns.
 			public string Icon = "";
 
@@ -604,6 +620,47 @@ namespace DDUP
 							 .ToList();
 
 			return new List<FocusEntry>();
+		}
+
+		// The order an archetype pours upgrade levels into stats, independent of any one item.
+		//
+		// ItemViewRow.UpgradeOrder is the authoritative per-item answer, but it is filtered to
+		// the stats that item happens to roll, so orders from different items cannot be merged
+		// into a whole-loadout ranking. This reproduces the unfiltered sequence for callers that
+		// rank across a whole hero.
+		//
+		// MUST mirror the two evaluators: EvalWeightedTarget spends minimums first and then by
+		// descending weight, EvalRatingAndUpgrades walks rating stats and then sides. Change one
+		// of those and this has to follow.
+		public static List<DDStat> UpgradeOrderFor(RatingModeInfo? preset, CustomTarget? custom)
+		{
+			var order = new List<DDStat>();
+
+			void Add(DDStat s)
+			{
+				if (!order.Contains(s)) order.Add(s);
+			}
+
+			if (custom is not null)
+			{
+				for (int i = 1; i < 11; i++)
+					if (custom.Minimums[i] > 0) Add((DDStat)i);
+
+				foreach (int i in Enumerable.Range(1, 10)
+											.Where(i => custom.Weights[i] > 0)
+											.OrderByDescending(i => custom.Weights[i]))
+					Add((DDStat)i);
+
+				return order;
+			}
+
+			if (preset is not null)
+			{
+				foreach (var s in preset.RatingStatsPriority) Add(s);
+				foreach (var s in preset.SidesStatsPriority) Add(s);
+			}
+
+			return order;
 		}
 
 		// "x4", "x.5" - the leading zero is dropped so the chip stays narrow.
@@ -707,7 +764,7 @@ namespace DDUP
 		// other panels show, so snapshot and restore around the call.
 		public static (int rating, int sides) EvalPreserving(
 			ItemViewRow vr, RatingModeInfo? preset, CustomTarget? custom, bool dpsMode)
-			=> EvalPreserving(vr, preset, custom, dpsMode, out _);
+			=> EvalCore(vr, preset, custom, dpsMode, null);
 
 		// Same contract, but also hands back the simulated post-upgrade stats the evaluator
 		// produced before they were rolled back. Callers that want to know what an item looks
@@ -716,14 +773,62 @@ namespace DDUP
 		public static (int rating, int sides) EvalPreserving(
 			ItemViewRow vr, RatingModeInfo? preset, CustomTarget? custom, bool dpsMode, out int[] upgradedStats)
 		{
+			var projection = new UpgradeProjection();
+			var result = EvalCore(vr, preset, custom, dpsMode, projection);
+			upgradedStats = projection.Stats;
+			return result;
+		}
+
+		// Everything an evaluator simulated on its way to a score, captured before it was rolled
+		// back off the row. Stats are 1 level per point; resists are not - they are bought as a
+		// block to reach the target, which is what ResistUpgrades cost. WeaponLevels are the
+		// levels handed to weapon/pet stats, which no evaluator projects per stat.
+		public sealed class UpgradeProjection
+		{
+			public int[] Stats = new int[11];
+			public int[] Resists = new int[4];
+			public int ResistUpgrades;   // -1 = the resist requirement cannot be met at all
+			public int WeaponLevels;
+
+			// The order the evaluator fills stats in: Order[0] is upgraded to its cap first.
+			// A stat can be listed here having received nothing, when the levels ran out or it
+			// was already at its cap - the rank is the archetype's intent, not the receipt.
+			public List<DDStat> Order = new();
+
+			public void CaptureFrom(ItemViewRow vr)
+			{
+				Stats = (int[])vr.UpgradedStats.Clone();
+				Resists = (int[])vr.UpgradedResists.Clone();
+				ResistUpgrades = vr.UpgradesRequiredForResists;
+				WeaponLevels = vr.UpgradesLeftForWeaponStats;
+				Order = new List<DDStat>(vr.UpgradeOrder);
+			}
+		}
+
+		public static (int rating, int sides) EvalProjecting(
+			ItemViewRow vr, RatingModeInfo? preset, CustomTarget? custom, bool dpsMode,
+			out UpgradeProjection projection)
+		{
+			projection = new UpgradeProjection();
+			return EvalCore(vr, preset, custom, dpsMode, projection);
+		}
+
+		// capture == null skips building a projection entirely. This runs per item per panel -
+		// Auto Equip All alone scores every loadout repeatedly - so the clones stay off the
+		// path of callers that only want the score.
+		private static (int rating, int sides) EvalCore(
+			ItemViewRow vr, RatingModeInfo? preset, CustomTarget? custom, bool dpsMode,
+			UpgradeProjection? capture)
+		{
 			if (preset is null && custom is null)
 			{
-				upgradedStats = (int[])vr.UpgradedStats.Clone();
+				capture?.CaptureFrom(vr);
 				return (vr.Rating, vr.Sides);
 			}
 
 			var savedStats = (int[])vr.UpgradedStats.Clone();
 			var savedResists = (int[])vr.UpgradedResists.Clone();
+			var savedOrder = new List<DDStat>(vr.UpgradeOrder);
 			bool savedBroken = vr.BrokenResists;
 			bool savedFails = vr.FailsRequirements;
 			int savedResistUpgrades = vr.UpgradesRequiredForResists;
@@ -738,7 +843,10 @@ namespace DDUP
 			}
 			finally
 			{
-				upgradedStats = (int[])vr.UpgradedStats.Clone();
+				capture?.CaptureFrom(vr);
+
+				vr.UpgradeOrder.Clear();
+				vr.UpgradeOrder.AddRange(savedOrder);
 				Array.Copy(savedStats, vr.UpgradedStats, savedStats.Length);
 				Array.Copy(savedResists, vr.UpgradedResists, savedResists.Length);
 				vr.BrokenResists = savedBroken;
@@ -766,6 +874,7 @@ namespace DDUP
 			vr.UpgradesRequiredForResists = 0;
 			vr.BrokenResists = false;
 			vr.FailsRequirements = false;
+			vr.UpgradeOrder.Clear();
 
 			// ---- requirement: minimum resistance (armour only) ----
 			if (t.MinResist > 0 && vr.IsArmor)
@@ -817,6 +926,9 @@ namespace DDUP
 				// A stat the item does not roll at all can never be upgraded onto it.
 				if (vr.Stats[i] == 0) { vr.FailsRequirements = true; continue; }
 
+				// Ahead of the weighted stats in the order because a minimum is not negotiable.
+				vr.UpgradeOrder.Add((DDStat)i);
+
 				int deficit = min - vr.UpgradedStats[i];
 				if (deficit > 0)
 				{
@@ -835,6 +947,7 @@ namespace DDUP
 										.Where(i => t.Weights[i] > 0 && vr.Stats[i] != 0)
 										.OrderByDescending(i => t.Weights[i]))
 			{
+				if (!vr.UpgradeOrder.Contains((DDStat)i)) vr.UpgradeOrder.Add((DDStat)i);
 				int room = vr.MaxStat - vr.UpgradedStats[i];
 				int invest = Math.Max(0, Math.Min(room, levelsLeft));
 				vr.UpgradedStats[i] += invest;
@@ -912,9 +1025,12 @@ namespace DDUP
 				vr.UpgradesLeftForWeaponStats = 0;
 
 
+			vr.UpgradeOrder.Clear();
+
 			foreach (var v in RatingStatsPriority)
 			{
 				if (vr.Stats[(int)v] == 0) continue;// skip missing stats
+				vr.UpgradeOrder.Add(v);
 				int levelToMax = vr.MaxStat - vr.Stats[(int)v];
 				int levelsToInvest = Math.Max(0, Math.Min(levelToMax, levelsLeft));
 				vr.UpgradedStats[(int)v] += levelsToInvest;
@@ -925,6 +1041,7 @@ namespace DDUP
 			foreach (var v in SidesStatsPriority)
 			{
 				if (vr.Stats[(int)v] == 0) continue; // skip missing stats
+				if (!vr.UpgradeOrder.Contains(v)) vr.UpgradeOrder.Add(v);
 				int levelToMax = vr.MaxStat - vr.Stats[(int)v];
 				int levelsToInvest = Math.Max(0, Math.Min(levelToMax, levelsLeft));
 				vr.UpgradedStats[(int)v] += levelsToInvest;

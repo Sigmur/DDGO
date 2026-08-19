@@ -15,7 +15,7 @@
         @* "Fork" links to this fork's repo. The footer already links the original author's
            git; this is the counterpart, and the version line is where someone looks to work
            out which build they are actually running. *@
-        <div class="build"><i>Based on Version 1.14 - May 30, 2026 | <a class="build-link" href="https://github.com/Sigmur/DDGO" target="_blank" rel="noopener">Fork</a> version 1.3 - August 19, 2026</i></div>
+        <div class="build"><i>Based on Version 1.14 - May 30, 2026 | <a class="build-link" href="https://github.com/Sigmur/DDGO" target="_blank" rel="noopener">Fork</a> version 1.4 - August 19, 2026</i></div>
         @* One entry point for everything you configure. Lives in the top pane rather than
            inside @_showContent so the bundle importer is reachable in a fresh browser, which
            is the whole reason that feature exists. *@
@@ -320,7 +320,8 @@
                             </button>
                             <button type="button" class="panel-icon-btn panel-icon-btn--best" @onclick:stopPropagation="true"
                                     @onclick="() => HandleEquipBest(slot)"
-                                    data-tooltip="Equip Best: wear the best armor set and accessories from the filtered item list">
+                                    data-tooltip="@("Equip Best: pick the best armor set and accessories from the filtered item list for this hero alone."
+                                                   + (_ui.ReviewEquipBest ? " Nothing is applied until you accept the report." : " Applied straight away."))">
                                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                     <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
                                 </svg>
@@ -402,11 +403,6 @@
                             <input type="number" min="1" max="99" value="@slot.Priority"
                                    @onchange="@((e) => SetPanelPriority(slot, int.TryParse(e.Value?.ToString(), out var pv) ? pv : slot.Priority))" />
                         </label>
-                        <label class="panel-lock" @onclick:stopPropagation="true" data-tooltip="Show stats as they would be at full upgrade, instead of the item's current values">
-                            <input type="checkbox" checked="@slot.ShowUpgraded"
-                                   @onchange="@((e) => SetPanelShowUpgraded(slot, (bool)e.Value!))" />
-                            <span>Upgraded</span>
-                        </label>
                         @if (_panelSlots.Count > 1)
                         {
                             @* An SVG, not a "×" character: Belanosima draws that glyph small and
@@ -434,9 +430,20 @@
     <div class="aer-backdrop" @onclick="DiscardAutoEquipPlan">
         <div class="aer-dialog" @onclick:stopPropagation="true">
             <div class="aer-head">
-                <div class="aer-title">Auto Equip All — proposed changes</div>
+                <div class="aer-title">
+                    @if (AutoEquipSingleMode)
+                    {
+                        <text>Equip Best — proposed changes for @(_autoEquipReport.FirstOrDefault()?.HeroName ?? "this hero")</text>
+                    }
+                    else
+                    {
+                        <text>Auto Equip All — proposed changes</text>
+                    }
+                </div>
                 <div class="aer-sub">
-                    Nothing has been applied yet. Lock a hero to leave it untouched, then run again.
+                    @(AutoEquipSingleMode
+                        ? "Nothing has been applied yet. Only this hero was optimised. Keep a piece it already wears, or refuse one it wants, then run again."
+                        : "Nothing has been applied yet. Lock a hero to leave it untouched, then run again.")
                 </div>
             </div>
 
@@ -445,7 +452,7 @@
                 <span class="aer-pool">(@VisibleEligibleCount() eligible items in pool)</span>
             </div>
 
-            @if (TagFilterActive)
+            @if (TagFilterActive && !AutoEquipSingleMode)
             {
                 <div class="aer-filter aer-filter--heroes">
                     <b>Heroes:</b> @VisiblePanelCount of @_panelSlots.Count shown by tag filter.
@@ -464,7 +471,10 @@
                             <th data-tooltip="Stat change at the items' current levels, with no upgrades applied to either the old or the new gear. Includes the armour set bonus. Only the stats this hero's focus weighs are shown.">Stat gain</th>
                             <th class="aer-num aer-levels" data-tooltip="Levels needed to bring the newly equipped items from their current level up to the expected level — the total cost of the swap, whatever you end up spending those levels on.">Upg. levels</th>
                             <th class="aer-num" data-tooltip="What the swap is worth once you have upgraded the new gear: net change across this hero's focus stats after its levels are spent, and how many levels that takes.">Ttl stat gain</th>
-                            <th>Keep</th>
+                            @if (!AutoEquipSingleMode)
+                            {
+                                <th>Keep</th>
+                            }
                         </tr>
                     </thead>
                     <tbody>
@@ -559,25 +569,69 @@
                                         }
                                     }
                                 </td>
-                                <td>
-                                    <button type="button"
-                                            class="aer-lock @(IsPanelLocked(r.PanelId) ? "aer-lock--on" : "")"
-                                            @onclick="() => ToggleReportLock(r.PanelId)"
-                                            @onclick:stopPropagation="true"
-                                            data-tooltip="@(IsPanelLocked(r.PanelId)
-                                                ? "Locked: this hero keeps its current gear and its items stay claimed. Click to unlock and re-run."
-                                                : "Lock this hero so the run leaves it alone, then re-run.")">
-                                        @(IsPanelLocked(r.PanelId) ? "🔒" : "🔓")
-                                    </button>
-                                </td>
+                                @if (!AutoEquipSingleMode)
+                                {
+                                    <td>
+                                        <button type="button"
+                                                class="aer-lock @(IsPanelLocked(r.PanelId) ? "aer-lock--on" : "")"
+                                                @onclick="() => ToggleReportLock(r.PanelId)"
+                                                @onclick:stopPropagation="true"
+                                                data-tooltip="@(IsPanelLocked(r.PanelId)
+                                                    ? "Locked: this hero keeps its current gear and its items stay claimed. Click to unlock and re-run."
+                                                    : "Lock this hero so the run leaves it alone, then re-run.")">
+                                            @(IsPanelLocked(r.PanelId) ? "🔒" : "🔓")
+                                        </button>
+                                    </td>
+                                }
                             </tr>
 
                             @if (_expandedPanelId == r.PanelId)
                             {
                                 <tr class="aer-detail-row">
-                                    <td colspan="8">
+                                    <td colspan="@ReportColSpan">
                                         <div class="aer-detail">
 
+                                            @if (AutoEquipSingleMode)
+                                            {
+                                                @* Only this hero was optimised, so gear only ever flows towards it. The
+                                                   donor keeps an empty slot until you run Equip Best on it too, which is
+                                                   the cost worth showing before you accept. *@
+                                                <div class="aer-detail-col">
+                                                    <div class="aer-detail-title">
+                                                        Taken from another hero
+                                                        <span class="aer-detail-hint">these heroes lose the piece and are not re-optimised; refuse one to leave it where it is</span>
+                                                    </div>
+                                                    @if (r.Taken.Count == 0)
+                                                    {
+                                                        <div class="aer-none">Nothing taken from another hero.</div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="aer-tiles">
+                                                            @foreach (var t in r.Taken)
+                                                            {
+                                                                <div class="aer-tilebox" data-tooltip="@($"{t.Slot}: {Esc(ItemLabel(t.Item))} taken from {Esc(t.FromHero)}")">
+                                                                    @ItemTile(t.Item)
+                                                                    <div class="aer-tilecap">← @t.FromHero</div>
+                                                                    <button type="button"
+                                                                            class="aer-deny @(IsDenied(r.PanelId, t.Item.Idx) ? "aer-deny--on" : "")"
+                                                                            @onclick:stopPropagation="true"
+                                                                            @onclick="@(() => IsDenied(r.PanelId, t.Item.Idx)
+                                                                                ? ClearConstraint(r.PanelId, t.Item.Idx)
+                                                                                : DenyItemForHero(r.PanelId, t.Item.Idx))"
+                                                                            data-tooltip="@(IsDenied(r.PanelId, t.Item.Idx)
+                                                                                ? $"Refused: this hero may not take this piece, so {t.FromHero} keeps it. Click to allow it again."
+                                                                                : $"Refuse this piece, so {t.FromHero} keeps it. This hero picks the next best instead.")">
+                                                                        <img src="png/EquipmentOverlay_InvalidIcon.png" alt="" />
+                                                                    </button>
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                            else
+                                            {
                                             <div class="aer-detail-col">
                                                 <div class="aer-detail-title">
                                                     Given to another hero
@@ -611,6 +665,7 @@
                                                     </div>
                                                 }
                                             </div>
+                                            }
 
                                             <div class="aer-detail-col">
                                                 <div class="aer-detail-title">
@@ -683,9 +738,12 @@
                         }
                         @if (_autoEquipReport.Count == 0)
                         {
-                            <tr><td colspan="8" class="aer-empty">No hero panels to optimise.</td></tr>
+                            <tr><td colspan="@ReportColSpan" class="aer-empty">No hero panels to optimise.</td></tr>
                         }
                     </tbody>
+                    @* A single-hero run has nothing to total up - the one row already is the total. *@
+                    @if (!AutoEquipSingleMode)
+                    {
                     <tfoot>
                         <tr>
                             <td colspan="2">Total</td>
@@ -704,11 +762,12 @@
                             <td></td>
                         </tr>
                     </tfoot>
+                    }
                 </table>
             </div>
 
             <div class="aer-actions">
-                <button type="button" class="aer-btn aer-btn-ghost" disabled="@_autoEquipRunning" @onclick="RunAutoEquipAll">
+                <button type="button" class="aer-btn aer-btn-ghost" disabled="@_autoEquipRunning" @onclick="RerunAutoEquip">
                     @if (_autoEquipRunning)
                     {
                         <span class="aer-spin" aria-hidden="true"></span><span>Calculating…</span>
@@ -1515,11 +1574,6 @@
                            @onchange="@((e) => SetUi(u => u with { Censor = (bool)e.Value! }))" />
                     <span>Censor Ult++</span>
                 </label>
-                <label class="utility-toggle" data-tooltip=@Tips["ShowUpgraded"]>
-                    <input type="checkbox" class="tool-filter" checked="@_ui.ShowUpgradedStats"
-                           @onchange="@((e) => SetUi(u => u with { ShowUpgradedStats = (bool)e.Value! }))" />
-                    <span>Show as upgraded</span>
-                </label>
                 <label class="utility-toggle" data-tooltip=@Tips["AssumeSetBonuses"]>
                     <input type="checkbox" class="tool-filter" checked="@_ui.AssumeSetBonuses"
                            @onchange="@((e) => SetUi(u => u with { AssumeSetBonuses = (bool)e.Value! }))" />
@@ -1529,6 +1583,11 @@
                     <input type="checkbox" class="tool-filter" checked="@_ui.SidesAreImportant"
                            @onchange="@((e) => SetUi(u => u with { SidesAreImportant = (bool)e.Value! }))" />
                     <span>Best includes sides</span>
+                </label>
+                <label class="utility-toggle" data-tooltip=@Tips["ReviewEquipBest"]>
+                    <input type="checkbox" class="tool-filter" checked="@_ui.ReviewEquipBest"
+                           @onchange="@((e) => SetUi(u => u with { ReviewEquipBest = (bool)e.Value! }))" />
+                    <span>Review 'Equip best'</span>
                 </label>
                 <label class="utility-select" data-tooltip=@Tips["ItemBoxSize"]>
                     <span>Itembox size</span>
@@ -1827,7 +1886,6 @@
         public int Id { get; init; }
         public CharacterPanel? Panel { get; set; }
         public bool IsLocked { get; set; }
-        public bool ShowUpgraded { get; set; }
 
         // Per-slot locks for this panel. Mirrors CharacterPanel._lockedSlots; the panel is the
         // live source once it exists, this is what carries the value across a restore.
@@ -1894,7 +1952,6 @@
             {
                 Id = _nextPanelId++,
                 IsLocked = p.Locked,
-                ShowUpgraded = p.ShowUpgraded,
                 Priority = p.Priority,
                 PendingHero = p.Hero,
                 PendingRatingMode = p.RatingMode,
@@ -1929,7 +1986,6 @@
                 Hero = s.Panel?.SelectedHero ?? s.PendingHero ?? "",
                 RatingMode = s.Panel?.GetRatingMode() ?? s.PendingRatingMode ?? "",
                 Locked = s.IsLocked,
-                ShowUpgraded = s.Panel?.GetShowUpgraded() ?? s.ShowUpgraded,
                 Priority = s.Priority,
                 LockedSlots = (s.Panel is not null
                     ? s.Panel.GetLockedSlots().ToImmutableArray()
@@ -2173,14 +2229,6 @@
     private void SetPanelPriority(CharacterPanelSlot slot, int priority)
     {
         slot.Priority = Math.Max(1, priority);
-        SavePanelState();
-        StateHasChanged();
-    }
-
-    private void SetPanelShowUpgraded(CharacterPanelSlot slot, bool showUpgraded)
-    {
-        slot.ShowUpgraded = showUpgraded;
-        slot.Panel?.SetShowUpgraded(showUpgraded);
         SavePanelState();
         StateHasChanged();
     }
@@ -3220,6 +3268,7 @@
         public string RecoveryTip = "";
 
         public List<LostItem> Lost = new();
+        public List<TakenItem> Taken = new();
         public List<SlotChange> Changes = new();
         // Read straight off StatDeltas so the totals column can never disagree with the chips
         // it is summing.
@@ -3248,6 +3297,11 @@
 
     // A piece this hero was wearing that the run handed to somebody else.
     private sealed record LostItem(string Slot, ItemViewRow Item, int TakenByPanelId, string TakenByHero);
+
+    // The mirror of LostItem, and the one that matters in single-hero mode: a piece the run
+    // pulled off another hero to put it on this one. Nobody else is re-optimised in that mode,
+    // so the hero it came from is simply left with an empty slot until you run it too.
+    private sealed record TakenItem(string Slot, ItemViewRow Item, int FromPanelId, string FromHero);
 
     // One slot's before/after, with the per-item stat comparison as ready-made tooltip HTML.
     private sealed record SlotChange(string Slot, ItemViewRow? Before, ItemViewRow? After, string StatHtml);
@@ -3756,6 +3810,17 @@
     private List<PanelLoadout>? _autoEquipBaseline;   // pristine, restored on Discard
     private List<PanelLoadout>? _autoEquipPlan;       // what the run produced, applied on Apply
 
+    // null = the whole roster (Auto Equip All). A panel id = Equip Best on that one hero: the
+    // same dry-run/review/apply machinery, scoped to a single panel so nobody else is
+    // re-optimised. Every re-run from inside the report keeps whichever scope opened it.
+    private int? _autoEquipScopePanelId;
+
+    private bool AutoEquipSingleMode => _autoEquipScopePanelId is not null;
+
+    // The report table loses its "Keep" column in single-hero mode - locking the only hero in
+    // the run would just make it do nothing.
+    private int ReportColSpan => AutoEquipSingleMode ? 7 : 8;
+
     private List<PanelLoadout> CaptureLoadouts() =>
         _panelSlots.Where(s => s.Panel is not null)
                    .Select(s => new PanelLoadout
@@ -3833,10 +3898,22 @@
         return n;
     }
 
-    private async Task RunAutoEquipAll()
+    private Task RunAutoEquipAll() => RunAutoEquip(null);
+
+    // Re-runs whatever scope opened the report, so "Run again", a lock toggle and every
+    // keep/refuse constraint stay inside the same run rather than silently widening to the
+    // whole roster.
+    private Task RerunAutoEquip() => RunAutoEquip(_autoEquipScopePanelId);
+
+    // scopePanelId: null optimises every visible unlocked hero in Importance order; a panel id
+    // optimises only that hero. The single-hero pass deliberately keeps plain Equip Best's
+    // rules - it may still pull gear off other unlocked heroes, and it runs even when its own
+    // panel is locked, because that lock only ever meant "other heroes cannot take my gear".
+    private async Task RunAutoEquip(int? scopePanelId)
     {
         if (_autoEquipRunning) return;
         _autoEquipRunning = true;
+        _autoEquipScopePanelId = scopePanelId;
         StateHasChanged();
         await Task.Yield();
 
@@ -3856,8 +3933,15 @@
             // A hero hidden by the tag filter takes no part in this run, and borrowing its lock
             // is what keeps its gear claimed: without this a shown hero would quietly strip a
             // hero the user cannot even see. Put back with the rest in the finally.
-            foreach (var hidden in _panelSlots.Where(x => !IsPanelVisible(x)))
-                hidden.IsLocked = true;
+            //
+            // Not done in single-hero mode: the tag filter says which heroes to optimise, and
+            // there the user picked one by hand. Equip Best has always been free to take gear
+            // from any unlocked hero, and the report now shows exactly which pieces it took.
+            if (scopePanelId is null)
+            {
+                foreach (var hidden in _panelSlots.Where(x => !IsPanelVisible(x)))
+                    hidden.IsLocked = true;
+            }
 
             // A pinned item is expressed as a temporary slot lock: Equip Best already leaves a
             // locked slot exactly as it is, and other heroes already treat its contents as
@@ -3889,10 +3973,14 @@
                 // Hidden heroes are dropped here rather than reported as skipped: this is a
                 // report about the heroes you filtered to, and seventeen "skipped" rows would
                 // bury the three you asked about.
-                foreach (var slot in _panelSlots.Where(s => s.Panel is not null && IsPanelVisible(s))
-                                                .OrderBy(s => s.Priority)
-                                                .ThenBy(s => s.Id)
-                                                .ToList())
+                var pass = scopePanelId is int onlyPanel
+                    ? _panelSlots.Where(s => s.Panel is not null && s.Id == onlyPanel).ToList()
+                    : _panelSlots.Where(s => s.Panel is not null && IsPanelVisible(s))
+                                 .OrderBy(s => s.Priority)
+                                 .ThenBy(s => s.Id)
+                                 .ToList();
+
+                foreach (var slot in pass)
                 {
                     var panel = slot.Panel!;
                     var beforeItems = panel.EquippedItems.ToDictionary(kv => kv.Key, kv => kv.Value);
@@ -3930,8 +4018,10 @@
                     };
 
                     // Locked by the user: left exactly as it is, and its gear stays claimed
-                    // so nobody below it can take the pieces.
-                    if (originalLocks[slot.Id])
+                    // so nobody below it can take the pieces. Not a reason to skip in
+                    // single-hero mode - clicking Equip Best on a locked panel has always
+                    // optimised it, because the lock is about other heroes taking its gear.
+                    if (scopePanelId is null && originalLocks[slot.Id])
                     {
                         row.Skipped = true;
                         report.Add(row);
@@ -4045,7 +4135,8 @@
                     }
 
                     report.Add(row);
-                    slot.IsLocked = true;   // claimed for the rest of this pass
+                    if (scopePanelId is null)
+                        slot.IsLocked = true;   // claimed for the rest of this pass
                 }
             }
             finally
@@ -4090,10 +4181,42 @@
                 }
             }
 
+            // The other direction, which is the interesting one when only this hero was
+            // optimised: pieces the run pulled off somebody else. In an all-heroes pass every
+            // such hand-over already shows as the donor's "Lost" row, so it is only built here.
+            if (scopePanelId is int scoped)
+            {
+                var ownerBefore = new Dictionary<int, int>();
+                foreach (var pl in _autoEquipBaseline)
+                    foreach (var kv in pl.Items)
+                        ownerBefore[kv.Value.Idx] = pl.PanelId;
+
+                var scopedRow = report.FirstOrDefault(x => x.PanelId == scoped);
+                var scopedItems = _autoEquipPlan.FirstOrDefault(x => x.PanelId == scoped)?.Items;
+
+                if (scopedRow is not null && scopedItems is not null)
+                {
+                    foreach (var kv in scopedItems)
+                    {
+                        // No previous owner means it came out of the item box; same owner means
+                        // this hero already had it.
+                        if (!ownerBefore.TryGetValue(kv.Value.Idx, out var from)) continue;
+                        if (from == scoped) continue;
+
+                        scopedRow.Taken.Add(new TakenItem(kv.Key, kv.Value, from, HeroNameOf(from)));
+                    }
+                }
+            }
+
             // Roll back to pristine. Nothing is committed until Apply.
             RestoreLoadouts(_autoEquipBaseline);
 
             _autoEquipReport = report.OrderBy(r => r.Priority).ToList();
+
+            // One row means there is nothing to choose between, so the detail is opened for
+            // you rather than hidden behind a click.
+            if (scopePanelId is int soleRow) _expandedPanelId = soleRow;
+
             _showAutoEquipReport = true;
         }
         finally
@@ -4111,7 +4234,7 @@
         if (slot is null) return;
         slot.IsLocked = !slot.IsLocked;
         SavePanelState();
-        await RunAutoEquipAll();
+        await RerunAutoEquip();
     }
 
     // Same layered atlas composition the character sheet uses, so a piece looks identical here.
@@ -4141,28 +4264,28 @@
     {
         _deniedPairs.Add((panelId, itemIdx));
         _pinnedPairs.Remove((panelId, itemIdx));   // cannot both keep and refuse the same piece
-        await RunAutoEquipAll();
+        await RerunAutoEquip();
     }
 
     private async Task PinItemForHero(int panelId, int itemIdx)
     {
         _pinnedPairs.Add((panelId, itemIdx));
         _deniedPairs.Remove((panelId, itemIdx));
-        await RunAutoEquipAll();
+        await RerunAutoEquip();
     }
 
     private async Task ClearAllConstraints()
     {
         _deniedPairs.Clear();
         _pinnedPairs.Clear();
-        await RunAutoEquipAll();
+        await RerunAutoEquip();
     }
 
     private async Task ClearConstraint(int panelId, int itemIdx)
     {
         _deniedPairs.Remove((panelId, itemIdx));
         _pinnedPairs.Remove((panelId, itemIdx));
-        await RunAutoEquipAll();
+        await RerunAutoEquip();
     }
 
     private bool IsDenied(int panelId, int itemIdx) => _deniedPairs.Contains((panelId, itemIdx));
@@ -4228,10 +4351,16 @@
         _autoEquipPlan = null;
         _autoEquipBaseline = null;
         _autoEquipReport = new();
+        _autoEquipScopePanelId = null;
     }
 
+    // With ReviewEquipBest on, Equip Best is the same dry run as Auto Equip All, scoped to the
+    // hero whose button was pressed: it computes the loadout, rolls straight back, and shows
+    // the report, so gear only moves on Apply. Off, it is the original one-click behaviour.
     private Task HandleEquipBest(CharacterPanelSlot slot)
     {
+        if (_ui.ReviewEquipBest) return RunAutoEquip(slot.Id);
+
         FindAndEquipBestPieces(slot.Panel);
         return Task.CompletedTask;
     }
@@ -4470,10 +4599,15 @@
         public string ItemBoxLayout { get; init; } = "5x3";
 
         public bool ShowLivePrices { get; init; } = false;
-        public bool ShowUpgradedStats { get; init; } = false;
         public bool AssumeSetBonuses { get; init; } = false;
         public bool CompactDisplay { get; init; } = true;
         public bool SidesAreImportant { get; init; } = false;
+
+        // Equip Best goes through the Auto Equip All report instead of applying at once.
+        // Absent from older saved JSON, which deserialises to this default, so no version
+        // bump is needed: an existing user simply gets the review step switched on.
+        public bool ReviewEquipBest { get; init; } = true;
+
         public string Theme { get; init; } = "light";
 
         // 0 = each hero panel at its natural width, wrapping as needed; otherwise every
@@ -4533,7 +4667,6 @@
         // Formatted rating mode label ("Name (Name) [stats]").
         public string RatingMode { get; init; } = "";
         public bool Locked { get; init; }
-        public bool ShowUpgraded { get; init; }
         public int Priority { get; init; }
         // Slot names (same keys as EquippedItems) the user pinned against Equip Best.
         public ImmutableArray<string> LockedSlots { get; init; } = ImmutableArray<string>.Empty;
@@ -4576,7 +4709,6 @@
         if (prev.Censor != _ui.Censor) { bNeedUpdateCache = true; }
         if (prev.RatingMode != _ui.RatingMode) { bNeedUpdateMode = true; bNeedUpdateRating = true; bNeedUpdateDPS = true; }
         if (prev.ItemBoxLayout != _ui.ItemBoxLayout) {bNeedUpdateCache = true; }
-        if (prev.ShowUpgradedStats != _ui.ShowUpgradedStats) { bNeedUpdateDPS = true; }
         if (prev.DPSMode != _ui.DPSMode) { bNeedUpdateRating = true; bNeedUpdateDPS = true; }
         if (prev.AssumeSetBonuses != _ui.AssumeSetBonuses) { bNeedUpdateRating = true; bNeedUpdateDPS = true; }
         if (prev.SidesAreImportant != _ui.SidesAreImportant) { bNeedUpdateRating = true; }
@@ -4764,12 +4896,12 @@
         ["Location"] = "Location (and page) of item\nwhen sorting by Level.",
         ["Censor"] = "Censors Ult++ and other special items\nfor sharing screenshots on DDRnG.",
         ["PanelsPerRow"] = "Splits the row so this many hero panels fit across it.\n\"Auto\" leaves them at their natural width and wraps.",
-        ["ShowUpgraded"] = "Shows inventory items as fully upgraded\naccording to current priority.\n\nEquipped items are always upgraded.",
         ["AssumeSetBonuses"] = "Shows inventory items as if they\nhave a set bonus.\n\nEquipped items always assume set bonuses.",
         ["LivePrices"] = "Sends valuable item ratings\nto Shiro's API for price data.",
         ["ItemBoxSize"] = "Sets item box in-game size \nto calculate accurate page number\nwhen sorting by Level.",
         ["CompactDisplay"] = "Compress the size of list elements.",
         ["SidesAreImportant"] = "Makes 'Equip best' includes sides at half value.\n",
+        ["ReviewEquipBest"] = "'Equip best' shows what it wants to change first,\nin the same report Auto Equip All uses,\nand only moves gear once you accept it.\n\nOff: it applies straight away, with no confirmation.",
         ["DarkMode"] = "Toggles between light and dark themes.",
         ["DPSMode"] = "Set how pets and weapons are upgraded,\n and how DPS is displayed."//\n\nAoE scales damage by radius."
     };
@@ -4808,8 +4940,8 @@
         foreach (var r in _rows)
         {
             for (int i = 1; i < 11; i ++)
-                r.CachedStatValues[i] = r.GetStringStatValue((DDStat)i, _ui.ShowUpgradedStats, _ui.AssumeSetBonuses, _ui.Censor);
-            r.CachedResistDisplayValue = r.GetStringResistValue(_ui.ShowUpgradedStats, _ui.AssumeSetBonuses);
+                r.CachedStatValues[i] = r.GetStringStatValue((DDStat)i, false, _ui.AssumeSetBonuses, _ui.Censor);
+            r.CachedResistDisplayValue = r.GetStringResistValue(false, _ui.AssumeSetBonuses);
 
             if (r.DPS == 0.0f)
                 r.CachedDPSString = "";
@@ -5705,26 +5837,23 @@
 
                 if (v.Set == "Squire")
                 {
-                    (dps[i], tips[i]) = (_damageCalculator.GetMeleeWeaponDamage(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate));
+                    (dps[i], tips[i]) = (_damageCalculator.GetMeleeWeaponDamage(v, false, ref info, ref weaponTemplate));
                 }
                 else if (v.Set == "Huntress")
                 {
-                    (dps[i], tips[i]) = (_damageCalculator.GetCrossbowWeaponDamage(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate));
+                    (dps[i], tips[i]) = (_damageCalculator.GetCrossbowWeaponDamage(v, false, ref info, ref weaponTemplate));
                 }
                 else if (v.Set == "Monk")
                 {
-                    (float meleeDamage, string meleeTip) = (_damageCalculator.GetSpearWeaponDamage(v, _ui.ShowUpgradedStats, false, ref info, ref weaponTemplate));
+                    (float meleeDamage, string meleeTip) = (_damageCalculator.GetSpearWeaponDamage(v, false, false, ref info, ref weaponTemplate));
                     _damageCalculator.CalculateUpgradedWeaponStats(v, true, ref weaponTemplate);
-                    (float rangedDamage, string rangedTip) = (_damageCalculator.GetSpearWeaponDamage(v, _ui.ShowUpgradedStats, true, ref info, ref weaponTemplate));
+                    (float rangedDamage, string rangedTip) = (_damageCalculator.GetSpearWeaponDamage(v, false, true, ref info, ref weaponTemplate));
 
                     string rangedStr = DDEquipmentInfo.FormatCompact(rangedDamage);
                     string meleeStr = DDEquipmentInfo.FormatCompact(meleeDamage);
 
                     dps[i] = (meleeDamage > rangedDamage) ? meleeDamage : rangedDamage;
                     tips[i] = $"{rangedStr} Ranged DPS (upgrading as Ranged)\r\n{rangedTip}\r\n\r\n{meleeStr} Melee DPS (upgrading as Melee)\r\n{meleeTip}\r\n";
-
-                    if (_ui.ShowUpgradedStats)
-                        tips[i] += "Stats below are upgrading for " + ((meleeDamage > rangedDamage) ? "Melee:" : "Ranged:");
 
                     if ( meleeDamage > rangedDamage )
                     {
@@ -5734,14 +5863,14 @@
                 }
                 else if (v.Set == "Apprentice")
                 {
-                    (dps[i], tips[i]) = (_damageCalculator.GetStaffWeaponDamage(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate));
+                    (dps[i], tips[i]) = (_damageCalculator.GetStaffWeaponDamage(v, false, ref info, ref weaponTemplate));
                 }
 
-                int viewWeaponDamage = _damageCalculator.GetDisplayWeaponDamage(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate);
-                int viewWeaponAltDamage = _damageCalculator.GetDisplayAltDamage(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate);
-                int viewWeaponAdditionalDamage = _damageCalculator.GetDisplayAdditionalDamage(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate);
-                int viewShotsPerSec = _damageCalculator.GetDisplayShotsPerSecond(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate);
-                int viewNumProjectiles = _damageCalculator.GetDisplayNumProjectiles(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate);
+                int viewWeaponDamage = _damageCalculator.GetDisplayWeaponDamage(v, false, ref info, ref weaponTemplate);
+                int viewWeaponAltDamage = _damageCalculator.GetDisplayAltDamage(v, false, ref info, ref weaponTemplate);
+                int viewWeaponAdditionalDamage = _damageCalculator.GetDisplayAdditionalDamage(v, false, ref info, ref weaponTemplate);
+                int viewShotsPerSec = _damageCalculator.GetDisplayShotsPerSecond(v, false, ref info, ref weaponTemplate);
+                int viewNumProjectiles = _damageCalculator.GetDisplayNumProjectiles(v, false, ref info, ref weaponTemplate);
 
                 tips[i] +=
                    ((v.UpgradedWeaponDamageBonus == 0) ? "" : $"\r\n[Weapon Damage]: {viewWeaponDamage}") +
@@ -5764,9 +5893,9 @@
                 _damageCalculator.CalculateUpgradedPetStats(v, ref weaponTemplate, ref familiarTemplate);
                 bool isMelee = familiarTemplate.MeleeHitRadius > 0;
                 if (isMelee)
-                    (dps[i], tips[i]) = _damageCalculator.GetPetMeleeDPS(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate, ref familiarTemplate);
+                    (dps[i], tips[i]) = _damageCalculator.GetPetMeleeDPS(v, false, ref info, ref weaponTemplate, ref familiarTemplate);
                 else if (familiarTemplate.ProjectileShootInterval > 0)
-                    (dps[i], tips[i]) = _damageCalculator.GetPetProjectileDPS(v, _ui.ShowUpgradedStats, ref info, ref weaponTemplate, ref familiarTemplate);
+                    (dps[i], tips[i]) = _damageCalculator.GetPetProjectileDPS(v, false, ref info, ref weaponTemplate, ref familiarTemplate);
             }
 
 
@@ -6336,7 +6465,6 @@
                             // it before Reload re-equips from the newly loaded hero data.
                             slot.Panel!.ClearAllEquipment();
                             slot.Panel.SetUIFlags(_ui.Censor);
-                            slot.Panel.SetShowUpgraded(slot.ShowUpgraded);
                             slot.Panel.SetLockedSlots(slot.LockedSlots);
                             slot.Panel.Reload(heroesToLoad, null, slot.PendingHero, slot.PendingRatingMode);
                             slot.PendingHero = null;
@@ -6384,7 +6512,6 @@
                     .ToHashSet();
 
                 newSlot.Panel.SetUIFlags(_ui.Censor);
-                newSlot.Panel.SetShowUpgraded(newSlot.ShowUpgraded);
                 newSlot.Panel.Reload(_lastLoadedHeroes, otherSelectedHeroes);
                 _pendingReloadPanelId = -1;
                 StateHasChanged();                
