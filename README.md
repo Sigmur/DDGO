@@ -1,86 +1,103 @@
-# Dungeon Defenders Gear Optimizer (DDGO)
+# Dungeon Defenders Gear Optimizer - Sigmur's fork
 
-A browser-based tool for optimizing equipment in Dungeon Defenders. Runs entirely in your browser — no data is sent to any server.
+A browser-based tool for optimizing equipment in Dungeon Defenders. Runs entirely in your
+browser - no data is sent to any server.
 
-## Getting Started
+**▶ [Open the tool](https://sigmur.github.io/DDGO/)** · based on
+[QuanticMage/DDGO](https://github.com/QuanticMage/DDGO) version 1.14 · fork version 1.4
 
-1. Open DDGO in your browser
-2. In Dungeon Defenders, log into Ranked and click **Export to Open**
-3. Find `DunDefHeroes.dun` in your game folder:
-   - Steam Library → Dungeon Defenders → right-click → Manage → Browse Local Files → `Binaries\Win32` (or `Win64`)
-4. Drag the `.dun` file into the drop zone, or click **Browse for file**
+## Video walkthrough
 
-Chrome and Edge users can click **Reload** to re-read the same file from disk without dragging again.
+Rather than a wall of text, here is the tool in action - click the thumbnail to watch on YouTube:
 
-## Hero Panels
+[![DDGO walkthrough](https://img.youtube.com/vi/8zplihu-gyc/maxresdefault.jpg)](https://youtu.be/8zplihu-gyc)
 
-After loading a file, your heroes appear in panels at the top. Each panel is a "paperdoll" showing equipped gear and stats.
+## Original documentation
 
-- **Select a hero** from the dropdown to see their in-game equipment
-- **Select a rating mode** to control how items are scored (Builder Stats, Hero Stats, DPS builds, etc.)
-- **Equip from File** — wear whatever the hero has equipped in-game
-- **Equip Best** — automatically find and equip the highest-rated armor set and accessories from the filtered item list
-- **Clear** — remove all equipped items from the panel
+The upstream README - how to export your `.dun` save, the item grid, filters, the search
+expression language - is still accurate and kept here: **[ORIGINAL_README.md](ORIGINAL_README.md)**.
 
-### Multiple Heroes
+## What changed in this fork
 
-Click **+ Add Hero** to add more panels side-by-side. Panels wrap to a new row if they exceed the window width.
+### Hero panels
 
-- Click a panel to make it the **active** panel (highlighted border). Row clicks in the item grid equip to the active panel.
-- **Lock** checkbox — prevents this panel's equipped items from being used by Equip Best on other panels. Useful for locking in your builder's gear before optimizing a DPS hero.
-- Click **x** to remove a panel.
+- **Panel layout.** The game-art paper doll is gone.
+- **Stats in a labelled grid**, grouped hero / ability / tower / resist, each with a full-name
+  tooltip.
+- **Gear slots cells**, ordered armour, weapon, pet, then accessories. Item quality is a
+  coloured top edge instead of a glow ring, and slots the class cannot use are dimmed with an
+  invalid-slot overlay, so an unusable slot reads differently from an empty one.
+- **Icon strip for panel actions** - Reload, Equip Best, Clear, lock, remove - as round buttons
+  instead of a row of text buttons, just slimmer.
+- **Panels per row** now divides the row width, so N panels fill the row exactly at any N.
+- **Archetype chips** under the hero name show what that panel is actually scoring for.
+- **Per-slot padlocks** protect individual pieces from Equip Best, plus *Lock all* feature.
+- **Drag to reorder** panels by a handle.
+- **Hero tags** a tag library seeded with Builder / Dps & a filter bar above the hero row, 
+  bulk actions scoped to only the heroes currently shown.
+- **Hero importance** field, which sets the order Auto Equip All works through the roster.
+- **Easy item name copy** Copy-name button on equipped items, and the panel's own equipped total under the action row.
 
-## Item Grid
+### Item tooltips
 
-The main grid shows all items from your save file. Click a row to equip/unequip it on the active hero panel.
+- Hovering a gear slot no longer overwrites the hero's stat block. The item's numbers show in a
+  tooltip laid out like the in-game comparison: fixed columns, icons, green/red values.
+- **Hold Shift** to see what each piece becomes once its upgrade levels are spent for that hero -
+  changed stats in blue, with the rank and level cost underneath. The hero's own stat block does
+  the same, totalled across everything equipped.
+- The two old "show as upgraded" toggles are gone; everything shows current values, and Shift is
+  the only projection.
 
-- **Rating** — sum of important stats based on the current rating mode, accounting for upgrades and set bonuses. The small number is "sides" (secondary stats).
-- **Stars** — how good the item is at what it does best, compared to the rest of your gear.
-- **CV** — estimated trade value.
-- Click column headers to sort.
+### Auto Equip All & Equip Best
 
-## Filters
+- **Auto Equip All** runs across every unlocked hero in Importance order, reserving each hero's
+  picks so a later hero cannot strip an earlier one.
+- **A review step before anything is applied.** The report shows, per hero: slots moved, focus
+  stats, raw stat gain, upgrade levels split into break-even and step-up, and the post-upgrade end
+  state. Expand a row to see what was handed to other heroes and what changed on this one, with an
+  in-game style item comparison on hover. Individual hand-overs can be refused.
+- **Equip Best uses the same review flow** (toggleable in Settings, on by default), with a
+  "Taken from another hero" column.
+- Green markers on the slots a run changed, cleared per slot once you hand-edit.
+- Equip Best can now pick weapons and pets too, opt-in per target. Damage not handled.
 
-Use the filter chips above the grid to narrow down what's shown:
+### Custom targets (new scoring system)
 
-| Filter | What it does |
-|--------|-------------|
-| **Type** | Equipment slot — Helmet, Torso, Gauntlet, Boots, Weapons, Pets, Accessories (Brooch, Mask, Bracers, Shield). Presets for "Armor" and "Accessories". |
-| **Set** | Armor set (Pristine, Plate, Chain, Mail, Leather, Zamira) or weapon class (Squire, Apprentice, Monk, Huntress). |
-| **Other** | Special filters — Only Events, Exclude Events, Exclude Other Characters Equipment, Exclude Missing Resists. |
+- Build your own scoring target with **per-stat weights** instead of picking from the fixed
+  priority lists.
+- **Requirements**: minimum per item, minimum per character (the whole-hero floor, including
+  level-up points and set bonus), and minimum resist.
+- **Expected upgrade level**, so items score against realistic investment rather than their cap.
+- Editor with three columns, stat icons, and an icon picker - class heads, stats, every ability,
+  and 56 tower / build-wheel icons grouped by class. Explicit Apply / Revert with a dirty
+  indicator.
+- Targets persist, lead the archetype dropdown ahead of the presets, and are remembered per hero.
 
-### Custom Search
+### Settings & your data
 
-The search bar supports an expression language for advanced filtering:
+- The always-on utility row and the data box **collapse into one Settings dialog**
+- **Export / import a DDGO data bundle** - settings plus the cached save file, portable across
+  browsers and origins - and a **Clear all data** action.
+- "Compact Display" is now "Compact list" (it only ever affected the item grid); Character Zoom
+  dropped.
+- Destructive actions confirm first, and say what they are about to close or delete.
 
-**Tags you can use:**
-`name`, `location`, `quality`, `rating`, `lvl`, `maxlvl`, `set`, `type`, `best`, `sides`, `value`,
-`thp`, `tdmg`, `trate`, `trange` (tower stats),
-`hhp`, `hdmg`, `hrate`, `hspd`, `ab1`, `ab2` (hero stats),
-`ressum`, `resavg`, `resg`, `resp`, `resf`, `resl` (resistances)
+### Loading your save
 
-**Operators:** `>`, `<`, `>=`, `<=`, `=`, `!=`, `:` (contains), `!:` (doesn't contain), `and`, `or`, `not`
+- The save file card is a **labelled drop target**, dashed like the first-load one, that
+  lights up with "Release to load" on drag.
+- **Rejecting a file no longer destroys your loaded save.** Dropping a non-`.dun` used to
+  overwrite the cached file and leave you back on the landing page next visit.
+- **Hero panels come back after a reload** - count, hero, archetype, locks, importance and
+  per-slot locks - and startup shows restore progress instead of an idle drop zone.
 
-**Examples:**
-- `rating > 500` — items rated above 500
-- `quality : ult` — items with "ult" in the quality name
-- `tdmg > 200 and trate > 100` — tower damage and rate both high
-- `name : coal` — find items with "coal" in the name
+### Item grid
 
-## Settings
+- The grid follows the selected hero's archetype, with a single highlight colour for equipped gear
+  (the panels themselves already tell you whose is whose).
+- Metrics and filter rows swapped, plus a "Selected" metric card.
 
-The toolbar above the filters has toggle options:
+## Credits
 
-- **Censor Ult++** — hides Ult++ and special items for sharing screenshots
-- **Show as upgraded** — displays inventory items as if fully upgraded according to current priority
-- **Show with set bonus** — displays inventory items as if they have a set bonus
-- **Compact Display** — shrinks the UI for smaller windows
-- **Best includes sides** — makes Equip Best factor in sides stats at half value
-
-## Dark Mode
-
-Click the crescent moon icon in the top-right corner to toggle between light and dark themes. Your preference is saved and persists across sessions.
-
-## Exporting
-
-Click **Export to .csv** to download the current item list as a CSV file for use in spreadsheets.
+Original tool by [QuanticMage](https://github.com/QuanticMage/DDGO). Modifications in this fork are
+AI-assisted. Some images are the property of Trendy Entertainment / Chromatic Games.
